@@ -1,6 +1,6 @@
 /* Olympic World: Sprint Program - the game screens, saving, and the bridge to the 3D venue. */
 import { Venue3D, detectQuality } from './scene3d.js';
-import { RacePlayer } from './race3d.js';
+import { RacePlayer, ProfileViewer } from './race3d.js';
 
 const OSS = window.OSS;
 const G = OSS.Game, A = OSS.Athlete;
@@ -18,6 +18,7 @@ let venue = null, player = null;
 let tab = 'home';
 let busy = false;
 let watchQueue = null;
+let pv = null; // the 3D profile viewer
 const ui = { athlete: null, listEv: 'M100', meetOpen: {}, histOpen: null, resultOpen: null };
 
 // ---------- storage: IndexedDB with a localStorage fallback ----------
@@ -233,7 +234,7 @@ function runChunked(stop, max, label, showProgress) {
 // ---------- screens ----------
 function shell() {
   const c = OSS.COUNTRY[S.country];
-  const nav = [['home', 'Overview'], ['squad', 'Squad'], ['cal', 'Season'], ['results', 'Results'], ['lists', 'World lists'], ['prog', 'Programme'], ['hist', 'Olympic history'], ['recs', 'Records'], ['set', 'Settings']];
+  const nav = [['home', 'Overview'], ['squad', 'Squad'], ['cal', 'Season'], ['results', 'Results'], ['lists', 'World lists'], ['prog', 'Programme'], ['lab', 'Science lab'], ['hist', 'Olympic history'], ['recs', 'Records'], ['set', 'Settings']];
   return `<div class="top"><div class="brand">Olympic World <small>Sprint Program</small></div>
     <span class="chip">${c.flag} <b>${esc(c.name)}</b></span>
     <span class="chip">Week ${S.wk} · <b>${OSS.weekLabel(S.year, Math.min(52, S.wk))}, ${S.year}</b></span>
@@ -255,6 +256,7 @@ function panel() {
     case 'results': return resultsView();
     case 'lists': return listsView();
     case 'prog': return progView();
+    case 'lab': return labView();
     case 'hist': return histView();
     case 'recs': return recsView();
     case 'set': return setView();
@@ -296,12 +298,13 @@ function athCard(a) {
   const now = curTime(a, ev), peak = peakTime(a, ev), band = potBand(a);
   const ra = acwr(a);
   return `<div class="card ${a.injury ? '' : ''}"><div class="row"><h3><a href="#" data-ath="${a.id}">${esc(a.name)}</a></h3><span class="spacer"></span><span class="tag">${A.age(a, S.year)}</span></div>
-   <div class="mute2">${esc(OSS.ARCH[a.arch].name)} · ${a.events.map((e) => esc(OSS.EVENTS[e].name)).join(', ')}</div>
+   <div class="mute2">${esc(OSS.ARCH[a.arch].name)} · ${a.heightCm} cm · ${esc(a.trait)} · ${a.events.map((e) => esc(OSS.EVENTS[e].name)).join(', ')}</div>
    <div class="kv" style="margin:8px 0"><span>${esc(OSS.EVENTS[ev].name)} today</span><span><b>${fmt(now)}</b> <span class="mute2">PB ${a.pb[ev] ? fmt(a.pb[ev].t) : '–'}</span></span>
    <span>Ceiling</span><span>${fmt(peak - band * peak * OSS.EVENTS[ev].pct)} to ${fmt(peak + band * peak * OSS.EVENTS[ev].pct)}</span>
    <span>Sharpness</span><span><div class="bar f"><i style="width:${Math.round(a.sharp * 100)}%"></i></div></span>
    <span>Fatigue</span><span><div class="bar r"><i style="width:${Math.min(100, Math.round(a.fatigue * 10))}%"></i></div></span>
-   <span>Injury risk</span><span>${a.injury ? `<span class="tag inj">${esc(a.injury.name)} · ${Math.ceil(a.injury.weeks)} wk</span>` : esc(r.txt) + (sci >= 2 ? ` · ${(r.p * 100).toFixed(1)}% a week · load ratio ${ra.toFixed(2)}` : '')}</span></div>
+   <span>Health</span><span><div class="bar ${a.health < 70 ? 'r' : ''}"><i style="width:${Math.round(a.health)}%"></i></div></span>
+   <span>Injury risk</span><span>${a.ban && S.year < a.ban.until ? `<span class="tag wr">Banned until ${a.ban.until === 9999 ? 'life' : a.ban.until}</span> ` : ''}${a.injury ? `<span class="tag inj">${esc(a.injury.name)} · ${Math.ceil(a.injury.weeks)} wk</span>` : esc(r.txt) + (sci >= 2 || (S.lab && S.lab.done.wearables) ? ` · ${(r.p * 100).toFixed(1)}% a week · load ratio ${ra.toFixed(2)}` : '')}</span></div>
    ${planControls(a)}</div>`;
 }
 function planControls(a) {
@@ -312,21 +315,100 @@ function planControls(a) {
 function athleteView(a) {
   if (!a) { ui.athlete = null; return squadView(); }
   const sci = S.prog.staff.science;
-  const attrs = OSS.ATTRS.map((k) => { const v = A.attr(a, k, S.year); return `<span>${OSS.ATTR_NAMES[k]}</span><span><div class="bar"><i style="width:${Math.max(4, Math.min(100, (v - 40) * 1.6))}%"></i></div></span>`; }).join('');
+  const ev = A.mainEvent(a, false);
   const allEv = Object.keys(OSS.EVENTS).filter((e) => OSS.EVENTS[e].sex === a.sex && G.canRun(a, e));
   const seasons = a.seasons.slice(-12).reverse();
-  return `<div class="row"><button class="sm" id="back">Back to squad</button><span class="spacer"></span>${a.player ? `<button class="sm" id="camp" ${S.prog.staff.facilities < 2 || a.camp ? 'disabled' : ''}>Altitude camp ($15k)</button> <button class="sm red" id="rel">Release</button>` : ''}</div>
-   <h2 style="margin-top:10px">${flag(a.country)} ${esc(a.name)}</h2><p class="muted">${A.age(a, S.year)} years old · ${esc(OSS.ARCH[a.arch].name)} · peak age around ${Math.round(a.peakAge)} · in your group since ${a.signed || S.year}</p>
-   <div class="hero"><div class="card"><h3>Ability</h3><div class="kv" style="margin-top:8px">${attrs}
-     <span>Consistency</span><span>${a.consistency}</span><span>Big-race temperament</span><span>${a.mentality}</span><span>Durability</span><span>${a.durability}</span><span>Injuries so far</span><span>${a.injCount}</span></div>
-     <p class="mute2">Bars show current level including age. ${sci >= 1 ? '' : 'Hire sports science to see fatigue and risk numbers.'}</p></div>
-   <div class="card"><h3>Training</h3>${planControls(a)}<h3 style="margin-top:12px">Events</h3><div class="sel">${allEv.map((e) => `<label><input type="checkbox" data-ev="${a.id}|${e}" ${a.events.includes(e) ? 'checked' : ''}> ${esc(OSS.EVENTS[e].name)}</label>`).join('')}</div>
-   <label class="sel" style="margin-top:8px"><label><input type="checkbox" data-indoor="${a.id}" ${a.indoorSeason ? 'checked' : ''}> Race the indoor season</label></label></div></div>
-   <div class="hero" style="margin-top:12px"><div class="card"><h3>Season bests by year</h3><div class="scroll"><table><thead><tr><th>Year</th>${a.events.map((e) => `<th class="num">${esc(OSS.EVENTS[e].name)}</th>`).join('')}</tr></thead><tbody>
-     <tr class="me"><td>${S.year}</td>${a.events.map((e) => `<td class="num">${a.sb[e] ? fmt(a.sb[e]) : '–'}</td>`).join('')}</tr>
-     ${seasons.map((s) => `<tr><td>${s.year}</td>${a.events.map((e) => `<td class="num">${s.sb[e] ? fmt(s.sb[e]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-     <h3 style="margin-top:12px">Medals</h3>${a.medals.length ? a.medals.slice().reverse().map((m) => `<div><span class="tag ${'gsb'[m.place - 1]}">${['Gold', 'Silver', 'Bronze'][m.place - 1]}</span> ${esc(m.meet)} · ${esc(evName(m.ev))} · ${fmt(m.t)}</div>`).join('') : '<p class="mute2">None yet.</p>'}</div>
+  const banned = a.ban && S.year < a.ban.until;
+  const dob = a.dob ? new Date(Date.UTC(a.dob.y, a.dob.m - 1, a.dob.d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : a.born;
+  const bmi = a.massKg / ((a.heightCm / 100) ** 2);
+  const traits = [a.trait].concat(a.mentality >= 80 ? ['Ice in the veins'] : a.mentality < 40 ? ['Nervy in finals'] : [], a.durability >= 80 ? ['Iron body'] : a.durability < 35 ? ['Injury-prone'] : [], a.consistency >= 80 ? ['Metronome'] : a.consistency < 40 ? ['Streaky'] : []);
+  const progs = OSS.Lab.onPrograms(a);
+  const rep = OSS.World.reputation(a, ev, S.year);
+  const worldRank = OSS.World.list(S, ev).findIndex((x) => x.a === a) + 1;
+  return `<div class="row"><button class="sm" id="back">Back to squad</button><span class="spacer"></span>${a.player ? `<button class="sm" id="camp" ${S.prog.staff.facilities < 2 || a.camp ? 'disabled' : ''}>Altitude camp (${money(OSS.Lab.mods(S).campCost)})</button> <button class="sm red" id="rel">Release</button>` : ''}</div>
+   <div class="prof">
+     <div class="prof-3d"><canvas id="pv"></canvas><div class="mute2" style="text-align:center">Tap the model to see the set position, running and a celebration</div></div>
+     <div>
+       <h2>${flag(a.country)} ${esc(a.name)}</h2>
+       <p class="muted">${esc(OSS.ARCH[a.arch].name)} · ${esc(cname(a.country))}${banned ? ` · <span class="tag wr">Banned until ${a.ban.until === 9999 ? 'life' : a.ban.until}</span>` : ''}${a.injury ? ` · <span class="tag inj">${esc(a.injury.name)}, ${Math.ceil(a.injury.weeks)} weeks</span>` : ''}</p>
+       <div class="row" style="margin:6px 0 10px">${traits.map((t) => `<span class="chip" title="${esc(OSS.TRAITS[t] || '')}">${esc(t)}</span>`).join('')}</div>
+       <div class="stats">
+         <div><b>${A.age(a, S.year)}</b><span>Age</span></div><div><b>${a.heightCm} cm</b><span>Height</span></div><div><b>${a.massKg} kg</b><span>Weight (BMI ${bmi.toFixed(1)})</span></div>
+         <div><b>${a.pb[ev] ? fmt(a.pb[ev].t) : '–'}</b><span>${esc(OSS.EVENTS[ev].name)} PB</span></div><div><b>${worldRank ? '#' + worldRank : '–'}</b><span>World list ${S.year}</span></div><div><b>${money(OSS.Lab.sponsorValue(S, a))}</b><span>Sponsor value a year</span></div>
+       </div>
+       <div class="kv" style="margin-top:10px"><span>Born</span><span>${esc(dob)} in ${esc(a.hometown || cname(a.country))}</span><span>Peak age</span><span>about ${Math.round(a.peakAge)}</span>${a.arch === 'hurdler' || a.arch === 'lhurdler' ? `<span>Lead leg</span><span>${esc(a.leadLeg)}</span>` : ''}<span>With you since</span><span>${a.signed || S.year}</span>
+       <span>Health</span><span><div class="bar ${a.health < 70 ? 'r' : ''}"><i style="width:${Math.round(a.health)}%"></i></div></span>
+       <span>Big-race temperament</span><span>${a.mentality}</span><span>Consistency</span><span>${a.consistency}</span><span>Durability</span><span>${a.durability}</span></div>
+       ${progs.length || a.geneEdited ? `<p class="warn-box">On ${progs.map((p) => esc(OSS.PROGRAMS[p].name.toLowerCase())).join(', ') || 'no current programme'}${a.geneEdited ? ' · gene-edited in ' + a.geneEdited.year : ''}. Chance a test finds it now: ${Math.round(OSS.Lab.detectChance(S, a, false) * 100)}% out of competition.</p>` : ''}
+     </div>
+   </div>
+   <div class="hero" style="margin-top:12px">
+     <div class="card"><h3>Ability</h3><p class="mute2">Inner shape: today. Outer line: ceiling at peak age${sci >= 1 ? '' : ' (estimated; hire sports science to sharpen it)'}.</p>${radar(a)}</div>
+     <div class="card"><h3>${esc(evName(ev))} by season</h3>${pbChart(a, ev)}</div>
+   </div>
+   <div class="hero" style="margin-top:12px"><div class="card"><h3>Training</h3>${planControls(a)}<h3 style="margin-top:12px">Events</h3><div class="sel">${allEv.map((e) => `<label><input type="checkbox" data-ev="${a.id}|${e}" ${a.events.includes(e) ? 'checked' : ''}> ${esc(OSS.EVENTS[e].name)}</label>`).join('')}</div>
+   <label class="sel" style="margin-top:8px"><label><input type="checkbox" data-indoor="${a.id}" ${a.indoorSeason ? 'checked' : ''}> Race the indoor season</label></label></div>
+   <div class="card"><h3>Medals</h3>${a.medals.length ? a.medals.slice().reverse().map((m) => `<div style="margin:3px 0"><span class="tag ${'gsb'[m.place - 1]}">${['Gold', 'Silver', 'Bronze'][m.place - 1]}</span> ${esc(m.meet)} · ${esc(evName(m.ev))} · ${fmt(m.t)}${m.upgraded ? ' <span class="mute2">(upgraded)</span>' : ''}</div>`).join('') : '<p class="mute2">None yet.</p>'}
+     <h3 style="margin-top:12px">Injury history</h3>${(a.injHist || []).length ? a.injHist.slice().reverse().map((i) => `<div class="mute2">${i.year || ''} · ${esc(i.name)} · ${i.weeks} weeks${i.where ? ' · ' + esc(i.where) : ''}</div>`).join('') : '<p class="mute2">No injuries.</p>'}</div></div>
+   <div class="hero" style="margin-top:12px"><div class="card"><h3>Season bests</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Age</th>${a.events.map((e) => `<th class="num">${esc(OSS.EVENTS[e].name)}</th>`).join('')}</tr></thead><tbody>
+     <tr class="me"><td>${S.year}</td><td>${A.age(a, S.year)}</td>${a.events.map((e) => `<td class="num">${a.sb[e] ? fmt(a.sb[e]) : '–'}</td>`).join('')}</tr>
+     ${seasons.map((s) => `<tr><td>${s.year}</td><td>${s.age || ''}</td>${a.events.map((e) => `<td class="num">${s.sb[e] ? fmt(s.sb[e]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
    <div class="card"><h3>Recent races</h3><div class="scroll"><table><tbody>${(a.raceLog || []).slice(-18).reverse().map((r) => `<tr><td class="mute2">${OSS.weekLabel(r.year, r.wk)} ${r.year}</td><td>${esc(r.meet)}<div class="mute2">${esc(OSS.EVENTS[r.ev].name)} · ${esc(r.round)}</div></td><td class="num">${r.place ? r.place + '.' : ''} <b>${fmt(r.t)}</b>${r.wind !== null && r.wind !== undefined ? ` <span class="mute2">${r.wind > 0 ? '+' : ''}${r.wind.toFixed(1)}</span>` : ''}</td><td>${r.rec ? `<span class="tag ${/WR/.test(r.rec) ? 'wr' : /NR/.test(r.rec) ? 'nr' : 'pb'}">${esc(r.rec)}</span>` : ''}</td></tr>`).join('') || '<tr><td class="mute2">No races yet.</td></tr>'}</tbody></table></div></div></div>`;
+}
+
+function radar(a) {
+  const K = OSS.ATTRS, W = 300, H = 250, cx = W / 2, cy = H / 2 + 4, R = 92;
+  const ceil = Object.assign({}, a, { def: { acc: 0, top: 0, send: 0, endu: 0, hurd: 0, start: 0 } });
+  const peakYear = a.born + Math.max(Math.round(a.peakAge), A.age(a, S.year));
+  const sc = (v) => Math.max(0.05, Math.min(1, (v - 40) / 62));
+  const pt = (i, f) => { const ang = -Math.PI / 2 + (i * 2 * Math.PI) / K.length; return [cx + Math.cos(ang) * R * f, cy + Math.sin(ang) * R * f]; };
+  const poly = (fn) => K.map((k, i) => pt(i, sc(fn(k))).map((x) => x.toFixed(1)).join(',')).join(' ');
+  const grid = [0.25, 0.5, 0.75, 1].map((f) => `<polygon points="${K.map((k, i) => pt(i, f).join(',')).join(' ')}" fill="none" stroke="rgba(160,190,255,.18)"/>`).join('');
+  const labels = K.map((k, i) => { const [x, y] = pt(i, 1.2); return `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" fill="#9fb0cf" font-size="11" text-anchor="middle" dominant-baseline="middle">${esc(OSS.ATTR_NAMES[k])}</text>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px">${grid}<polygon points="${poly((k) => A.attr(ceil, k, peakYear))}" fill="none" stroke="#ffd34d" stroke-width="2" stroke-dasharray="4 3"/><polygon points="${poly((k) => A.attr(a, k, S.year))}" fill="rgba(77,163,255,.35)" stroke="#4da3ff" stroke-width="2"/>${labels}</svg>`;
+}
+
+function pbChart(a, ev) {
+  const pts = a.seasons.filter((s) => s.sb[ev]).map((s) => ({ y: s.year, t: s.sb[ev] }));
+  if (a.sb[ev]) pts.push({ y: S.year, t: a.sb[ev] });
+  if (pts.length < 1) return '<p class="mute2">No marks yet.</p>';
+  const W = 420, H = 210, L = 44, B = 26, T = 10, Rr = 10;
+  const ys = pts.map((p) => p.y), ts = pts.map((p) => p.t);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys, y0 + 1);
+  const tmin = Math.min(...ts), tmax = Math.max(...ts, tmin + 0.05);
+  const pad = (tmax - tmin) * 0.15 + 0.02;
+  const X = (y) => L + ((y - y0) / (y1 - y0)) * (W - L - Rr), Y = (t) => T + ((t - (tmin - pad)) / (tmax + pad - (tmin - pad))) * (H - T - B);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.y).toFixed(1) + ' ' + Y(p.t).toFixed(1)).join(' ');
+  const ticks = [tmin, (tmin + tmax) / 2, tmax].map((t) => `<text x="${L - 6}" y="${Y(t).toFixed(0)}" fill="#6f7f9e" font-size="11" text-anchor="end" dominant-baseline="middle">${fmt(t)}</text><line x1="${L}" x2="${W - Rr}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" stroke="rgba(160,190,255,.1)"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${ticks}<path d="${line}" fill="none" stroke="#ffd34d" stroke-width="2.5"/>${pts.map((p) => `<circle cx="${X(p.y).toFixed(1)}" cy="${Y(p.t).toFixed(1)}" r="3.5" fill="#ffd34d"/>`).join('')}<text x="${L}" y="${H - 6}" fill="#6f7f9e" font-size="11">${y0}</text><text x="${W - Rr}" y="${H - 6}" fill="#6f7f9e" font-size="11" text-anchor="end">${y1}</text></svg><p class="mute2">Faster times sit higher. Wind-legal season bests.</p>`;
+}
+
+function labView() {
+  OSS.Lab.init(S);
+  const L = S.lab;
+  const res = OSS.RESEARCH.map((r) => {
+    const done = L.done[r.id], cur = L.current && L.current.id === r.id, locked = S.year < r.year;
+    return `<div class="card ${done ? 'hi' : ''}" style="${locked ? 'opacity:.5' : ''}"><div class="row"><b>${esc(r.name)}</b><span class="spacer"></span>${done ? '<span class="tag pb">Done</span>' : cur ? `<span class="tag">${L.current.weeks} weeks left</span>` : locked ? `<span class="tag">From ${r.year}</span>` : `<button class="sm pri" data-research="${r.id}" ${L.current ? 'disabled' : ''}>Start (${money(r.cost)}, ${r.weeks} wk)</button>`}</div><div class="mute2">${esc(r.desc)}</div></div>`;
+  }).join('');
+  const squadRows = sq().map((a) => {
+    const can = OSS.Lab.canDope(S, a);
+    const cells = Object.entries(OSS.PROGRAMS).map(([pid, P]) => {
+      const lv = a.dope && a.dope.progs[pid] ? a.dope.progs[pid] : 0;
+      if (S.year < P.year) return `<td class="mute2">From ${P.year}</td>`;
+      if (pid === 'gene' && a.geneEdited) return `<td><span class="tag wr">Edited ${a.geneEdited.year}</span></td>`;
+      if (can !== 'ok') return `<td class="mute2">${can === 'refuses' ? 'Refuses' : can === 'banned' ? 'Banned' : ''}</td>`;
+      return `<td><select data-prog="${a.id}|${pid}"><option value="0" ${lv === 0 ? 'selected' : ''}>None</option><option value="1" ${lv === 1 ? 'selected' : ''}>Micro-dose</option><option value="2" ${lv === 2 ? 'selected' : ''}>Full</option></select></td>`;
+    }).join('');
+    return `<tr><td><b>${esc(a.name)}</b><div class="mute2">${esc(a.trait)}</div></td><td><div class="bar ${a.health < 70 ? 'r' : ''}" style="width:70px"><i style="width:${Math.round(a.health)}%"></i></div></td>${cells}<td class="num">${Math.round(OSS.Lab.detectChance(S, a, false) * 100)}%</td></tr>`;
+  }).join('');
+  return `<h2>Science lab</h2><div class="row" style="gap:22px;margin:10px 0"><div><div class="big">${Math.round(L.integrity)}</div><div class="mute2">integrity (clean reputation)</div></div><div><div class="big">${L.strikes} / 3</div><div class="mute2">doping cases against your group</div></div><div><div class="big">${L.tests.filter((t) => t.year === S.year).length}</div><div class="mute2">tests on your athletes this year</div></div></div>
+   <p class="mute2">Integrity raises federation funding and sponsor money. Three doping cases end your career with a lifetime coaching ban.</p>
+   <h3>Clean research</h3><p class="mute2">One project at a time. New technology unlocks as the decades pass.</p><div class="grid">${res}</div>
+   ${S.science ? `<h3 style="margin-top:18px">Performance programmes</h3><div class="warn-box">This is the dark route. Programmes add speed but cost health, and testers get better every decade. Stored samples are retested for 10 years, mostly after each Olympic Games. A positive test brings a 4-year ban, a second one a lifetime ban, and every result since the programme began is annulled. The more athletes involved, the more likely someone talks.</div>
+   <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Athlete</th><th>Health</th>${Object.values(OSS.PROGRAMS).map((P) => `<th title="${esc(P.desc)}">${esc(P.name)}</th>`).join('')}<th class="num">Test risk</th></tr></thead><tbody>${squadRows}</tbody></table></div>
+   <p class="mute2">${Object.values(OSS.PROGRAMS).map((P) => `<b>${esc(P.name)}:</b> ${esc(P.desc)}`).join(' ')}</p>` : '<p class="mute2">This career is in clean sport mode, so doping programmes are off.</p>'}
+   <div class="hero" style="margin-top:12px"><div class="card"><h3>Testing log</h3><div class="scroll"><table><tbody>${L.tests.slice(-20).reverse().map((t) => `<tr><td class="mute2">${t.year} wk ${t.wk}</td><td>${esc(t.name)}</td><td class="mute2">${esc(t.kind)}${t.where ? ' · ' + esc(t.where) : ''}</td><td>${t.result === 'Positive' ? '<span class="tag wr">Positive</span>' : '<span class="tag">Negative</span>'}</td></tr>`).join('') || '<tr><td class="mute2">No tests yet.</td></tr>'}</tbody></table></div></div>
+   <div class="card"><h3>Doping cases</h3><div class="scroll"><table><tbody>${L.scandals.slice().reverse().slice(0, 20).map((x) => `<tr class="${x.player ? 'me' : ''}"><td class="mute2">${x.year}</td><td>${flag(x.country)} ${esc(x.name)}</td><td class="mute2">${esc(x.how)}</td><td>${x.life ? 'Life ban' : '4-year ban'}</td></tr>`).join('') || '<tr><td class="mute2">None.</td></tr>'}</tbody></table></div></div></div>`;
 }
 
 function calView() {
@@ -461,7 +543,7 @@ function finalScreen() {
   let g = 0, s = 0, b = 0;
   for (const a of mine) for (const m of a.medals || []) if (m.tier >= 6) { if (m.place === 1) g++; else if (m.place === 2) s++; else b++; }
   const m = $('#modal');
-  m.innerHTML = `<div class="modal-in"><h2>Ninety-six years complete</h2><p class="muted">From Los Angeles 2028 to ${OSS.LAST_YEAR}, your athletes won ${g} Olympic gold, ${s} silver and ${b} bronze medals and set ${S.wrHistory.filter((w) => w.player).length} world records.</p>
+  m.innerHTML = `<div class="modal-in"><h2>${S.coachBanned ? 'Banned from coaching' : 'Ninety-six years complete'}</h2><p class="muted">${S.coachBanned ? 'A third doping case ended your career in ' + S.year + '. Before that, your' : 'From Los Angeles 2028 to ' + OSS.LAST_YEAR + ', your'} athletes won ${g} Olympic gold, ${s} silver and ${b} bronze medals and set ${S.wrHistory.filter((w) => w.player).length} world records.</p>
     <h3>Your greatest athletes</h3><table><tbody>${mine.map((a) => ({ a, n: (a.medals || []).filter((x) => x.tier >= 6 && x.place === 1).length })).sort((x, y) => y.n - x.n).slice(0, 10).map(({ a, n }) => `<tr><td>${flag(a.country)} ${esc(a.name)}</td><td>${n} Olympic gold</td></tr>`).join('')}</tbody></table>
     <div class="row" style="margin-top:14px"><button id="fin-close">Look around</button><button class="pri" id="fin-new">Start a new career</button></div></div>`;
   m.classList.remove('hidden');
@@ -474,7 +556,10 @@ function render() {
   if (!S) return;
   const app = $('#app');
   const scroll = $('#panel') ? $('#panel').scrollTop : 0;
+  if (pv) { pv.dispose(); try { pv.renderer.forceContextLoss(); } catch (e) {} pv = null; }
   app.innerHTML = shell();
+  const pvc = $('#pv');
+  if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
   const p = $('#panel'); if (p && !render.resetScroll) p.scrollTop = scroll; render.resetScroll = false;
   $('#b-week').onclick = () => step('week');
   $('#b-race').onclick = () => step('race');
@@ -497,6 +582,8 @@ function render() {
   app.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { if (!G.upgrade(S, b.dataset.up)) toast('Not enough budget for that upgrade.'); save(); render(); });
   app.querySelectorAll('[data-down]').forEach((b) => b.onclick = () => { G.downgrade(S, b.dataset.down); save(); render(); });
   app.querySelectorAll('[data-sign]').forEach((b) => b.onclick = () => { const r = G.sign(S, +b.dataset.sign); toast(r === 'ok' ? 'Signed.' : r === 'full' ? 'Your squad is full. Release an athlete or upgrade facilities.' : r === 'money' ? 'Not enough budget to sign.' : 'That prospect has gone.'); save(); render(); });
+  app.querySelectorAll('[data-research]').forEach((b) => b.onclick = () => { const r = OSS.Lab.startResearch(S, b.dataset.research); toast(r === 'ok' ? 'Research started.' : r === 'money' ? 'Not enough budget.' : 'That project cannot start yet.'); save(); render(); });
+  app.querySelectorAll('[data-prog]').forEach((s) => s.onchange = () => { const [id, pid] = s.dataset.prog.split('|'); const r = OSS.Lab.setProgram(S, S.athletes[id], pid, +s.value); if (r !== 'ok') toast(r === 'refuses' ? 'They refuse to take part.' : 'Not possible right now.'); save(); render(); });
   app.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { S.quality = b.dataset.q; save(true).then(() => location.reload()); });
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('back', () => { ui.athlete = null; render(); });
@@ -541,11 +628,13 @@ function startScreen() {
       <label class="mute2">Coach name</label><input type="text" id="coach" value="${esc(startScreen.coach || 'Coach')}" maxlength="28" style="width:100%;margin:4px 0 14px">
       <div class="card"><h3>${c.flag} ${esc(c.name)}</h3><div class="kv" style="margin-top:6px"><span>Sprint depth</span><span class="stars">${stars(c)}</span><span>Funding</span><span>${money(G.funding({ country: c.code, prog: { fame: 0 } }))} a year</span><span>Nationals</span><span>${esc(c.nat.name)} (${OSS.monthOf(2027, c.nat.wk)})</span><span>Indoors</span><span>${c.ind ? esc(c.ind) : 'No indoor nationals'}</span><span>Selection</span><span>${esc(policyText(c).replace('Selection: ', ''))}</span></div>
       <p class="mute2" style="margin-top:8px">${c.dM + c.dF > 1.4 ? 'A sprint superpower: rich talent, but the domestic fight for three places is brutal.' : c.dM + c.dF > 0.8 ? 'A strong sprint nation with room to grow.' : 'A small sprint nation: easier selection, thinner talent and less money.'}</p></div>
+      <div class="card" style="margin-top:12px"><h3>Mode</h3><div class="sel" style="margin-top:6px"><label><input type="radio" name="mode" value="science" ${startScreen.mode !== 'clean' ? 'checked' : ''}> Science franchise: clean research, or doping and gene editing at your own risk</label><label><input type="radio" name="mode" value="clean" ${startScreen.mode === 'clean' ? 'checked' : ''}> Clean sport: research only</label></div></div>
       <div class="row" style="margin-top:14px"><button class="pri" id="go">Start career</button>${startScreen.hasSave ? '<button id="cont">Continue saved career</button>' : ''}<button id="code">Load save code</button></div></div>
       <div><h3>Choose your country</h3>${regions.map((r) => `<div class="mute2" style="margin:10px 0 4px">${esc(OSS.REGIONS[r])}</div><div class="ctry">${OSS.COUNTRIES.filter((x) => x.region === r).map((x) => `<button data-c="${x.code}" class="${x.code === pick ? 'on' : ''}"><span>${x.flag} ${esc(x.name)}</span><span class="stars">${stars(x)}</span></button>`).join('')}</div>`).join('')}</div></div></div>`;
+    $('#app').querySelectorAll('[name=mode]').forEach((r) => r.onchange = () => { startScreen.mode = r.value; });
     $('#app').querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { startScreen.coach = $('#coach').value; pick = b.dataset.c; draw(); venue.build('outdoor', { city: OSS.COUNTRY[pick].name, session: 'evening', flag: OSS.KIT[pick] }); });
     $('#go').onclick = () => {
-      S = G.newGame({ country: pick, coach: ($('#coach').value || 'Coach').slice(0, 28), autoEntries: true, quality: startScreen.quality });
+      S = G.newGame({ country: pick, coach: ($('#coach').value || 'Coach').slice(0, 28), autoEntries: true, quality: startScreen.quality, science: startScreen.mode !== 'clean' });
       tab = 'home'; save(true); render();
     };
     const ct = $('#cont'); if (ct) ct.onclick = async () => { S = G.deserialize(await store.get()); render(); };

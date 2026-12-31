@@ -12,16 +12,21 @@ function hashId(n) { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imu
 const GEO = {};
 function geo() {
   if (GEO.ready) return GEO;
-  GEO.torso = new THREE.CapsuleGeometry(0.15, 0.34, 4, 12); GEO.torso.scale(1.25, 1, 0.82);
+  GEO.torso = new THREE.CapsuleGeometry(0.145, 0.36, 6, 14); GEO.torso.scale(1.32, 1, 0.78);
+  GEO.chest = new THREE.SphereGeometry(0.17, 14, 10); GEO.chest.scale(1.25, 0.8, 0.72);
   GEO.pelvis = new THREE.CapsuleGeometry(0.135, 0.1, 4, 12); GEO.pelvis.scale(1.3, 1, 0.9);
-  GEO.head = new THREE.SphereGeometry(0.105, 18, 14); GEO.head.scale(0.92, 1.08, 1);
-  GEO.hair = new THREE.SphereGeometry(0.11, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  GEO.head = new THREE.SphereGeometry(0.094, 20, 16); GEO.head.scale(0.88, 1.12, 1.0);
+  GEO.jaw = new THREE.SphereGeometry(0.07, 12, 8); GEO.jaw.scale(0.95, 0.8, 1.05);
+  GEO.hair = new THREE.SphereGeometry(0.099, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
   GEO.neck = new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10);
-  GEO.thigh = new THREE.CapsuleGeometry(0.078, 0.34, 4, 10); GEO.thigh.translate(0, -0.22, 0);
-  GEO.shin = new THREE.CapsuleGeometry(0.056, 0.34, 4, 10); GEO.shin.translate(0, -0.21, 0);
-  GEO.foot = new THREE.BoxGeometry(0.09, 0.07, 0.25); GEO.foot.translate(0, -0.03, 0.06);
-  GEO.upper = new THREE.CapsuleGeometry(0.05, 0.22, 4, 8); GEO.upper.translate(0, -0.15, 0);
-  GEO.fore = new THREE.CapsuleGeometry(0.042, 0.2, 4, 8); GEO.fore.translate(0, -0.13, 0);
+  GEO.thigh = new THREE.CapsuleGeometry(0.07, 0.4, 6, 12); GEO.thigh.translate(0, -0.25, 0);
+  GEO.quad = new THREE.SphereGeometry(0.075, 10, 8); GEO.quad.scale(1, 2.2, 1.05); GEO.quad.translate(0, -0.2, 0.015);
+  GEO.shin = new THREE.CapsuleGeometry(0.045, 0.4, 6, 10); GEO.shin.translate(0, -0.24, 0);
+  GEO.calf = new THREE.SphereGeometry(0.055, 10, 8); GEO.calf.scale(1, 2.0, 1.1); GEO.calf.translate(0, -0.14, -0.018);
+  GEO.foot = new THREE.CapsuleGeometry(0.04, 0.17, 4, 8); GEO.foot.rotateX(Math.PI / 2); GEO.foot.scale(1.1, 0.85, 1); GEO.foot.translate(0, -0.03, 0.06);
+  GEO.upper = new THREE.CapsuleGeometry(0.045, 0.24, 4, 10); GEO.upper.translate(0, -0.16, 0);
+  GEO.delt = new THREE.SphereGeometry(0.065, 10, 8);
+  GEO.fore = new THREE.CapsuleGeometry(0.036, 0.23, 4, 10); GEO.fore.translate(0, -0.14, 0);
   GEO.hand = new THREE.SphereGeometry(0.045, 8, 6);
   GEO.baton = new THREE.CylinderGeometry(0.018, 0.018, 0.3, 10); GEO.baton.rotateX(Math.PI / 2);
   GEO.shorts = new THREE.CapsuleGeometry(0.086, 0.14, 4, 10); GEO.shorts.translate(0, -0.1, 0);
@@ -30,7 +35,7 @@ function geo() {
   return GEO;
 }
 
-class Runner {
+export class Runner {
   constructor(info) {
     const G = geo();
     const kit = OSS.KIT[info.country] || ['#ffffff', '#222222', '#888888'];
@@ -41,36 +46,40 @@ class Runner {
     const trim = new THREE.MeshStandardMaterial({ color: kit[2], roughness: 0.5 });
     const shoe = new THREE.MeshStandardMaterial({ color: ['#ff3d71', '#00e5ff', '#c6ff00', '#ffffff', '#ff9100', '#111111'][Math.floor(hashId((info.id || 1) + 7) * 6)], roughness: 0.4, emissive: 0x000000 });
     const hairM = new THREE.MeshStandardMaterial({ color: HAIR[Math.floor(hashId((info.id || 1) + 3) * HAIR.length)], roughness: 0.8 });
-    const sc = info.sex === 'W' ? 0.93 : 1.0;
     const root = (this.root = new THREE.Group());
     const body = (this.body = new THREE.Group()); root.add(body);
-    body.scale.setScalar(sc * (0.97 + hashId((info.id || 1) + 11) * 0.07));
-    const pelvis = (this.pelvis = new THREE.Group()); pelvis.position.y = 0.98; body.add(pelvis);
+    const hCm = info.heightCm || (info.sex === 'W' ? 170 : 182) * (0.97 + hashId((info.id || 1) + 11) * 0.06);
+    const bmi = info.massKg ? info.massKg / ((hCm / 100) * (hCm / 100)) : (info.sex === 'W' ? 21 : 23.4);
+    const hs = hCm / 188, ws = Math.sqrt(bmi / (info.sex === 'W' ? 21 : 23.4)) * (info.sex === 'W' ? 0.9 : 1);
+    body.scale.set(hs * ws, hs, hs * ws);
+    const pelvis = (this.pelvis = new THREE.Group()); pelvis.position.y = 1.0; body.add(pelvis);
     const pm = new THREE.Mesh(G.pelvis, bottom); pelvis.add(pm);
     const spine = (this.spine = new THREE.Group()); spine.position.y = 0.06; pelvis.add(spine);
-    const torso = new THREE.Mesh(G.torso, top); torso.position.y = 0.26; spine.add(torso);
-    if (info.sex === 'W') { torso.scale.set(0.95, 0.92, 0.95); }
+    const torso = new THREE.Mesh(G.torso, top); torso.position.y = 0.25; spine.add(torso);
+    const chest = new THREE.Mesh(G.chest, top); chest.position.set(0, 0.4, 0.01); spine.add(chest);
+    if (info.sex === 'W') { torso.scale.set(0.9, 0.95, 0.95); chest.scale.set(0.85, 0.95, 1.05); }
     const bibTex = bibTexture(info.bib || info.name || '');
     const bib = new THREE.Mesh(G.bib, new THREE.MeshStandardMaterial({ map: bibTex, roughness: 0.8 })); bib.position.set(0, 0.28, 0.128); spine.add(bib);
-    const neck = new THREE.Mesh(G.neck, skin); neck.position.y = 0.53; spine.add(neck);
-    const head = (this.head = new THREE.Group()); head.position.y = 0.65; spine.add(head);
+    const neck = new THREE.Mesh(G.neck, skin); neck.position.y = 0.55; spine.add(neck);
+    const head = (this.head = new THREE.Group()); head.position.y = 0.68; spine.add(head);
     head.add(new THREE.Mesh(G.head, skin));
+    const jaw = new THREE.Mesh(G.jaw, skin); jaw.position.set(0, -0.045, 0.02); head.add(jaw);
     const hair = new THREE.Mesh(G.hair, hairM); hair.position.y = 0.012; hair.rotation.x = -0.25; head.add(hair);
     if (info.sex === 'W' && hashId((info.id || 1) + 5) > 0.4) { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), hairM); bun.position.set(0, 0.06, -0.1); head.add(bun); }
     const mk = (side) => {
-      const hip = new THREE.Group(); hip.position.set(side * 0.095, -0.02, 0); pelvis.add(hip);
+      const hip = new THREE.Group(); hip.position.set(side * 0.09, -0.02, 0); pelvis.add(hip);
       const sh = new THREE.Mesh(G.shorts, bottom); hip.add(sh);
-      const th = new THREE.Mesh(G.thigh, skin); hip.add(th);
-      const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
-      knee.add(new THREE.Mesh(G.shin, skin));
-      const ankle = new THREE.Group(); ankle.position.y = -0.43; knee.add(ankle);
+      hip.add(new THREE.Mesh(G.thigh, skin)); hip.add(new THREE.Mesh(G.quad, skin));
+      const knee = new THREE.Group(); knee.position.y = -0.5; hip.add(knee);
+      knee.add(new THREE.Mesh(G.shin, skin)); knee.add(new THREE.Mesh(G.calf, skin));
+      const ankle = new THREE.Group(); ankle.position.y = -0.48; knee.add(ankle);
       ankle.add(new THREE.Mesh(G.foot, shoe));
-      const shoulder = new THREE.Group(); shoulder.position.set(side * 0.22, 0.46, 0); spine.add(shoulder);
-      const strap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), top); shoulder.add(strap);
+      const shoulder = new THREE.Group(); shoulder.position.set(side * 0.215, 0.46, 0); spine.add(shoulder);
+      shoulder.add(new THREE.Mesh(G.delt, skin));
       shoulder.add(new THREE.Mesh(G.upper, skin));
-      const elbow = new THREE.Group(); elbow.position.y = -0.3; shoulder.add(elbow);
+      const elbow = new THREE.Group(); elbow.position.y = -0.31; shoulder.add(elbow);
       elbow.add(new THREE.Mesh(G.fore, skin));
-      const hand = new THREE.Mesh(G.hand, skin); hand.position.y = -0.27; elbow.add(hand);
+      const hand = new THREE.Mesh(G.hand, skin); hand.position.y = -0.29; elbow.add(hand);
       return { hip, knee, ankle, shoulder, elbow, hand };
     };
     this.L = mk(1); this.R = mk(-1);
@@ -94,7 +103,7 @@ class Runner {
     this.body.position.y = 0; this.body.rotation.set(0, 0, 0);
     if (p === 'marks' || p === 'set') {
       const s = p === 'set';
-      this.pelvis.position.y = s ? 0.62 : 0.42; this.pelvis.position.z = s ? -0.18 : -0.3;
+      this.pelvis.position.y = s ? 0.66 : 0.45; this.pelvis.position.z = s ? -0.2 : -0.32;
       set(this.pelvis, s ? 1.05 : 0.85);
       set(this.spine, s ? 0.25 : 0.3);
       set(this.head, -0.5);
@@ -103,10 +112,10 @@ class Runner {
       set(L.shoulder, -1.25 + (s ? 0 : 0.2), 0, 0.12); set(L.elbow, 0); set(R.shoulder, -1.25 + (s ? 0 : 0.2), 0, -0.12); set(R.elbow, 0);
       return;
     }
-    this.pelvis.position.set(0, 0.98, 0);
+    this.pelvis.position.set(0, 1.0, 0);
     if (p === 'idle') {
       const t = o.t || 0;
-      this.pelvis.position.y = 0.98 + Math.sin(t * 2 + this.phase * 6) * 0.01;
+      this.pelvis.position.y = 1.0 + Math.sin(t * 2 + this.phase * 6) * 0.01;
       set(this.pelvis, 0); set(this.spine, 0.02); set(this.head, 0);
       set(L.hip, -0.05); set(L.knee, 0.08); set(R.hip, 0.05); set(R.knee, 0.05); set(L.ankle, 0); set(R.ankle, 0);
       set(L.shoulder, 0.05, 0, 0.12); set(R.shoulder, 0.05, 0, -0.12); set(L.elbow, -0.3); set(R.elbow, -0.3);
@@ -119,14 +128,14 @@ class Runner {
       set(L.hip, -0.1); set(R.hip, 0.1); set(L.knee, 0.1); set(R.knee, 0.1);
       const w = Math.sin(t * 6) * 0.25;
       set(L.shoulder, Math.PI - 0.3 + w, 0, 0.35); set(R.shoulder, Math.PI - 0.3 - w, 0, -0.35); set(L.elbow, -0.2); set(R.elbow, -0.2);
-      this.pelvis.position.y = 0.98 + Math.abs(Math.sin(t * 5)) * 0.05;
+      this.pelvis.position.y = 1.0 + Math.abs(Math.sin(t * 5)) * 0.05;
       return;
     }
     if (p === 'slump') {
       set(this.pelvis, 0.35); set(this.spine, 0.45); set(this.head, 0.3);
       set(L.hip, -0.5); set(R.hip, -0.4); set(L.knee, 0.6); set(R.knee, 0.5);
       set(L.shoulder, -0.6, 0, 0.1); set(R.shoulder, -0.6, 0, -0.1); set(L.elbow, 0); set(R.elbow, 0);
-      this.pelvis.position.y = 0.86;
+      this.pelvis.position.y = 0.88;
       return;
     }
     // running: o = { v, vmax, lean (0..1), dp, hurdle (null | {u, side}) }
@@ -146,7 +155,7 @@ class Runner {
     set(this.pelvis, 0.08 + lean * 0.65, 0, Math.sin(ph) * 0.04);
     set(this.spine, 0.06 + lean * 0.15, Math.sin(ph) * 0.06, 0);
     set(this.head, -0.1 - lean * 0.55);
-    this.pelvis.position.y = 0.97 - lean * 0.12 + Math.abs(Math.cos(ph)) * 0.05 * k;
+    this.pelvis.position.y = 0.99 - lean * 0.14 + Math.abs(Math.cos(ph)) * 0.05 * k;
     if (o.hurdle) {
       // clearance: lead leg straight ahead, trail leg out to the side, body dips over the barrier
       const u = o.hurdle.u;
@@ -260,13 +269,13 @@ export class RacePlayer {
           const v = solveV(p, legLen, tl);
           o.legs.push({ t0, t1: t0 + tl, p, v, k });
           t0 += tl;
-          const rn = new Runner({ id: ru.id || hashCountry(r.country) + k, country: r.country, sex, name: ru.name, bib: ru.name });
+          const rn = new Runner({ id: ru.id || hashCountry(r.country) + k, country: r.country, sex, name: ru.name, bib: ru.name, heightCm: ru.h, massKg: ru.m });
           o.runners.push(rn); g.add(rn.root);
         });
         o.runners[0].addBaton();
         o.finish = r.status === 'DNF' ? null : t0;
       } else {
-        const rn = new Runner({ id: r.id, country: r.country, sex: E.sex, name: r.name, bib: r.name });
+        const rn = new Runner({ id: r.id, country: r.country, sex: E.sex, name: r.name, bib: r.name, heightCm: r.h, massKg: r.m });
         o.runners.push(rn); g.add(rn.root);
         const rt = r.rt || 0.15;
         const p = profileFor(dist, E.hurdles);
@@ -301,7 +310,7 @@ export class RacePlayer {
         b.castShadow = true; g.add(b);
       }
     }
-    this.state = { race, meta, E, relay, indoor, T, dist, legLen, straight, entrants, tMax, H, t: -6.5, phase: 'intro', finished: [], slowmo: 0, done: false, replayed: false };
+    this.state = { race, meta, E, relay, indoor, T, dist, legLen, straight, entrants, tMax, H, t: -4.6, phase: 'intro', finished: [], slowmo: 0, done: false, replayed: false };
     this.venue.drawBoard(meta.title.toUpperCase(), meta.round + (race.wind !== null && race.wind !== undefined ? '   WIND ' + (race.wind > 0 ? '+' : '') + race.wind.toFixed(1) : ''), []);
     this.venue.drawClock('0.00');
     return new Promise((resolve) => {
@@ -340,13 +349,14 @@ export class RacePlayer {
   tick(dt) {
     const S = this.state; if (!S || S.done) return;
     const slow = S.slowmo > 0 ? 0.28 : 1;
-    S.t += dt * this.speed * slow;
+    S.dt = dt * this.speed * slow;
+    S.t += S.dt;
     if (S.slowmo > 0) S.slowmo -= dt;
     const t = S.t;
     const cam = this.venue.camera;
     // intro: walk to blocks, on your marks, set
     let pose = 'run';
-    if (t < -3.2) pose = 'idle'; else if (t < -1.4) pose = 'marks'; else if (t < 0) pose = 'set';
+    if (t < -2.6) pose = 'idle'; else if (t < -1.1) pose = 'marks'; else if (t < 0) pose = 'set';
     let leader = null, leadD = -1;
     const live = [];
     for (const e of S.entrants) {
@@ -363,7 +373,7 @@ export class RacePlayer {
     const clockT = Math.max(0, Math.min(t, S.finished.length ? S.finished[0].finish : t));
     this.venue.drawClock(OSS.fmt(S.finished.length ? S.finished[0].r.t : clockT), S.finished.length ? '#ffd34d' : '#ff3b2f');
     this.director(cam, S, leader, t, dt);
-    if (this.hud) this.hud({ t: clockT, phase: t < 0 ? (t < -3.2 ? 'intro' : t < -1.4 ? 'marks' : 'set') : S.finished.length >= S.entrants.filter((e) => e.finish !== null).length ? 'done' : 'race', finished: S.finished.map((e) => e.r), entrants: S.entrants, state: S });
+    if (this.hud) this.hud({ t: clockT, phase: t < 0 ? (t < -2.6 ? 'intro' : t < -1.1 ? 'marks' : 'set') : S.finished.length >= S.entrants.filter((e) => e.finish !== null).length ? 'done' : 'race', finished: S.finished.map((e) => e.r), entrants: S.entrants, state: S });
     const allIn = S.entrants.every((e) => e.finish === null || e.finish <= t);
     if (allIn && t > S.tMax + 2.5) {
       // board with the result
@@ -402,7 +412,7 @@ export class RacePlayer {
     rn.root.rotation.y = Math.atan2(pos.tx, pos.tz);
     if (pose !== 'run' || run <= 0) { rn.pose(pose === 'run' ? 'set' : pose, { t }); return; }
     if (e.dnfAt !== null && d >= e.dnfAt) { rn.pose('slump', {}); return; }
-    rn.phase += (v * (1 / 60) * this.speed) / 4.4 * (S.slowmo > 0 ? 0.28 : 1);
+    rn.phase += (v * S.dt) / 4.6;
     const lean = Math.max(0, 1 - run / 2.2);
     let hurdle = null;
     if (S.H && d < S.dist) {
@@ -440,7 +450,7 @@ export class RacePlayer {
       if (k === 0 && pose !== 'run') { rn.pose(pose === 'run' ? 'set' : pose, { t }); return; }
       if (t < L.t0) { rn.pose('idle', { t, jog: t > L.t0 - 1.2 }); return; }
       if (moving && v > 1.5) {
-        rn.phase += (v * (1 / 60) * this.speed) / 4.4 * (S.slowmo > 0 ? 0.28 : 1);
+        rn.phase += (v * S.dt) / 4.6;
         rn.pose('run', { v, vmax: L.v, lean: k === 0 ? Math.max(0, 1 - (t - L.t0) / 2.2) : 0.1 });
         if (k < e.runners.length - 1 && t >= L.t1 - 0.05) { rn.removeBaton(); e.runners[k + 1].addBaton(); }
       } else rn.pose(dnf && k === 2 ? 'slump' : 'idle', { t, jog: v > 0.5 });
@@ -457,9 +467,9 @@ export class RacePlayer {
     if (S.relay && leader) { const act = leader.runners.find((rn, k) => t >= leader.legs[k].t0 && t < leader.legs[k].t1) || leader.runners[leader.runners.length - 1]; lp = act.root.position; }
     const startPos = this.posAt(T, S.indoor, 5, S.dist, 0, S.straight, null);
     let snap = false;
-    if (t < -3.2) {
+    if (t < -2.6) {
       // lane introductions: slow dolly across the line
-      const u = (t + 6.5) / 3.3;
+      const u = (t + 4.6) / 2.0;
       if (S.straight) { want.set(startPos.x + 9, 1.5, (S.indoor ? -4 : OUT.R) + u * 11); look.set(startPos.x, 1.0, S.indoor ? 0 : OUT.R + 5.5); }
       else { want.set(startPos.x + startPos.tx * 10 - startPos.tz * 8, 3 + u, startPos.z + startPos.tz * 10 + startPos.tx * 8); look.set(startPos.x, 0.8, startPos.z); }
       snap = u < 0.03;
@@ -498,7 +508,7 @@ export class RacePlayer {
     this.camPos.lerp(want, k); this.camLook.lerp(look, k);
     if (snap || !this.inited) { this.camPos.copy(want); this.camLook.copy(look); this.inited = true; }
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
-    cam.fov = t < 0.4 && t > -3.2 ? 36 : 42; cam.updateProjectionMatrix();
+    cam.fov = t < 0.4 && t > -2.6 ? 36 : 42; cam.updateProjectionMatrix();
   }
   trackTangent(S, p) {
     if (S.straight) return { tx: 1, tz: 0 };
@@ -511,3 +521,54 @@ export class RacePlayer {
 }
 
 function hashCountry(c) { let h = 0; for (const ch of c) h = h * 31 + ch.charCodeAt(0); return Math.abs(h) * 10; }
+
+// ---------- a studio view of one athlete for the profile page ----------
+export class ProfileViewer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    const sc = (this.scene = new THREE.Scene());
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 64), new THREE.MeshStandardMaterial({ color: 0x1b2a48, roughness: 0.35, metalness: 0.5 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.6, 64), new THREE.MeshBasicMaterial({ color: 0xffd34d }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; sc.add(ring);
+    sc.add(new THREE.HemisphereLight(0xbcd4ff, 0x202030, 0.9));
+    const key = new THREE.DirectionalLight(0xfff2e0, 2.6); key.position.set(2, 4, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    const sh = key.shadow.camera; sh.left = -2; sh.right = 2; sh.top = 3; sh.bottom = -1;
+    sc.add(key);
+    const rim = new THREE.DirectionalLight(0x6fb6ff, 2.2); rim.position.set(-3, 2.5, -3); sc.add(rim);
+    const rim2 = new THREE.DirectionalLight(0xffb36f, 1.2); rim2.position.set(3, 1.5, -2); sc.add(rim2);
+    this.mode = 'idle'; this.t = 0; this.spin = 0.6; this.alive = true;
+    this.timer = new THREE.Timer();
+    const loop = () => { if (!this.alive) return; requestAnimationFrame(loop); this.frame(); };
+    requestAnimationFrame(loop);
+    canvas.addEventListener('pointerdown', () => { this.mode = this.mode === 'idle' ? 'run' : this.mode === 'run' ? 'set' : this.mode === 'set' ? 'celebrate' : 'idle'; });
+  }
+  show(info) {
+    if (this.runner) this.scene.remove(this.runner.root);
+    this.runner = new Runner(info);
+    this.scene.add(this.runner.root);
+  }
+  frame() {
+    this.timer.update();
+    const dt = Math.min(0.05, this.timer.getDelta());
+    this.t += dt;
+    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 380;
+    if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio())) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+    const a = this.t * this.spin * 0.5;
+    this.camera.position.set(Math.sin(a) * 4.6, 1.35, Math.cos(a) * 4.6);
+    this.camera.lookAt(0, 0.95, 0);
+    if (this.runner) {
+      const rn = this.runner;
+      if (this.mode === 'run') { rn.phase += dt * 1.6; rn.pose('run', { v: 10, vmax: 10, lean: 0.05 }); }
+      else rn.pose(this.mode, { t: this.t });
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+  dispose() { this.alive = false; this.renderer.dispose(); }
+}

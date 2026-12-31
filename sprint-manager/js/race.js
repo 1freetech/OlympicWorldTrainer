@@ -27,6 +27,7 @@
       if (ctx.level === 'major' && ctx.final) r += (a.mentality - 60) / 16 + Math.min(1, (a.champs || 0) * 0.15) - 0.6;
       else if (ctx.level === 'major') r += (a.mentality - 60) / 30;
       if (ctx.sameDay) r -= 0.35 * ctx.sameDay * (ev.dist >= 400 ? 2 : 1);
+      if (ctx.level === 'major' && a.trait === 'Showboat') r += 0.5;
       // easing off when a qualifying place looks safe
       const rank = sorted.indexOf(b);
       if (qualify && rank < qualify - 1 && !ctx.final) r -= rng.range(0.6, 2.4) * (ctx.round === 0 ? 1.4 : 0.7);
@@ -47,7 +48,7 @@
       let status = null;
       if (fs) status = 'DQ';
       else if (ev.hurdles && rng.chance(0.006 + (100 - a.pot.hurd) * 0.0002)) status = rng.chance(0.5) ? 'DNF' : 'DQ';
-      out.push({ id: a.id, name: a.name, country: a.country, t: Math.round(t * 100) / 100, rt: rt ? Math.round(rt * 1000) / 1000 : null, status, player: !!a.player });
+      out.push({ id: a.id, name: a.name, country: a.country, t: Math.round(t * 100) / 100, rt: rt ? Math.round(rt * 1000) / 1000 : null, status, player: !!a.player, h: a.heightCm, m: a.massKg });
     }
     out.sort((x, y) => (x.status ? 1 : 0) - (y.status ? 1 : 0) || x.t - y.t);
     out.forEach((r, i) => { r.place = r.status ? null : i + 1; });
@@ -191,7 +192,7 @@
         t += rng.normal(0, 0.3) + (relayId === 'R4x400X' ? 3.9 : relayId === 'R4x400W' ? 1.3 : 0.8);
         if (rng.chance(0.008)) status = 'DQ';
       }
-      out.push({ country: tm.country, t: Math.round(t * 100) / 100, splits, runners: tm.legs.map((a) => ({ id: a.id, name: a.name, player: !!a.player })), status, player: tm.legs.some((a) => a.player) });
+      out.push({ country: tm.country, t: Math.round(t * 100) / 100, splits, runners: tm.legs.map((a) => ({ id: a.id, name: a.name, player: !!a.player, h: a.heightCm, m: a.massKg })), status, player: tm.legs.some((a) => a.player) });
     }
     out.sort((x, y) => (x.status ? 1 : 0) - (y.status ? 1 : 0) || x.t - y.t);
     out.forEach((r, i) => { r.place = r.status ? null : i + 1; });

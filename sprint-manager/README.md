@@ -33,6 +33,17 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
   World Indoors, World Championships and the Olympics.
 - **Run the programme**: budget, federation funding that grows with medals, five staff areas (coaching,
   medical, sports science, scouting, facilities), scouting prospects every October, altitude and relay camps.
+- **Athlete profiles**: height, weight, hometown, date of birth, lead leg, a personality trait (Workhorse,
+  Principled, Win at all costs, Media star and others), health, sponsor value, an ability radar, a season-best
+  chart, injury history, medals, and a 3D model of the athlete built from their height and weight.
+- **Science franchise mode** (chosen at the start, or play clean sport): a research tree that unlocks over the
+  decades (biomechanics and wearables in 2027, AI training planners in 2035, genomic talent ID in 2040, robotic
+  overspeed training in 2048, regenerative therapy in 2062), or the dark route: anabolic programmes, blood
+  boosting, race-day stimulants and, from 2045, gene editing. Programmes add speed but cost health. Out-of-competition
+  and in-competition tests, an athlete passport, gene tests from 2055, sample retests for 10 years (mostly after
+  each Olympics) and whistleblowers can catch you. A positive brings a 4-year ban (a second one is for life),
+  annulled results and stripped medals reallocated to the next finishers; three cases end your coaching career.
+  Principled athletes refuse. The programmes are game abstractions with generic names and no dosing.
 - **Watch races in 3D**: a floodlit Olympic stadium or an indoor arena with a banked 200m oval, a crowd of up
   to 26,000, real track markings, hurdles at the correct spacing and heights, relays with baton changes, and a
   broadcast camera (lane introductions, on your marks, rail camera, helicopter on the bends, slow-motion finish).
@@ -62,6 +73,7 @@ National records before 2027 are estimates based on each country's sprint depth,
 | `js/race.js` | Race simulation, rounds and relays |
 | `js/world.js` | The computer-controlled world field, background meetings, world lists |
 | `js/records.js` | World, Olympic and national records |
+| `js/lab.js` | Science lab: research, doping programmes, testing, retests and sanctions |
 | `js/game.js` | Game state, the weekly loop, selection, money, scouting, saving |
 | `js/scene3d.js` | The 3D stadium and indoor arena (three.js) |
 | `js/race3d.js` | 3D runners, race playback and the broadcast camera |
@@ -72,6 +84,7 @@ The simulation files are plain scripts with no build step, so they also run in N
 
 ```
 node test/full-career.test.js
+node test/science.test.js
 ```
 
-That test plays two complete 96-year careers and checks the Olympic results, record rates and save size.
+The first test plays two complete 96-year careers and checks the Olympic results, record rates and save size. The second checks that research finishes and that doping is caught, banned and annulled.

@@ -211,3 +211,23 @@
     NZL: ['#111111', '#111111', '#ffffff'],
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+/* Hometowns for athlete profiles. */
+(function (G) {
+  G.OSS.CITIES = {
+    USA: ['Houston', 'Atlanta', 'Los Angeles', 'Dallas', 'Miami', 'Chicago', 'Baton Rouge', 'Gainesville', 'Phoenix', 'Charlotte'], JAM: ['Kingston', 'Spanish Town', 'Montego Bay', 'Mandeville', 'May Pen', 'Trelawny'],
+    GBR: ['London', 'Birmingham', 'Manchester', 'Glasgow', 'Leeds', 'Cardiff', 'Bristol'], CAN: ['Toronto', 'Montreal', 'Calgary', 'Vancouver', 'Ottawa', 'Edmonton'],
+    TTO: ['Port of Spain', 'San Fernando', 'Arima', 'Chaguanas'], BAH: ['Nassau', 'Freeport', 'Grand Bahama'], LCA: ['Castries', 'Gros Islet', 'Vieux Fort'],
+    DOM: ['Santo Domingo', 'Santiago', 'La Romana', 'San Pedro de Macorís'], CUB: ['Havana', 'Santiago de Cuba', 'Camagüey', 'Holguín'], MEX: ['Mexico City', 'Guadalajara', 'Monterrey', 'Puebla'],
+    BRA: ['São Paulo', 'Rio de Janeiro', 'Belo Horizonte', 'Recife', 'Curitiba'], COL: ['Bogotá', 'Cali', 'Medellín', 'Barranquilla'], VEN: ['Caracas', 'Maracaibo', 'Valencia', 'Barquisimeto'],
+    ECU: ['Quito', 'Guayaquil', 'Esmeraldas', 'Cuenca'], NGR: ['Lagos', 'Abuja', 'Port Harcourt', 'Ibadan', 'Benin City', 'Enugu'], GHA: ['Accra', 'Kumasi', 'Cape Coast', 'Tamale'],
+    CIV: ['Abidjan', 'Bouaké', 'Yamoussoukro', 'San-Pédro'], RSA: ['Johannesburg', 'Pretoria', 'Cape Town', 'Durban', 'Bloemfontein', 'Potchefstroom'], BOT: ['Gaborone', 'Francistown', 'Maun', 'Mochudi'],
+    KEN: ['Nairobi', 'Eldoret', 'Mombasa', 'Kisumu'], ZAM: ['Lusaka', 'Kitwe', 'Ndola', 'Kabwe'], FRA: ['Paris', 'Lyon', 'Marseille', 'Bordeaux', 'Pointe-à-Pitre', 'Lille'],
+    GER: ['Berlin', 'Munich', 'Hamburg', 'Cologne', 'Leverkusen', 'Mannheim'], ITA: ['Rome', 'Milan', 'Turin', 'Naples', 'Padua', 'Brescia'], NED: ['Amsterdam', 'Rotterdam', 'Utrecht', 'Amersfoort', 'Eindhoven'],
+    BEL: ['Brussels', 'Antwerp', 'Ghent', 'Liège'], ESP: ['Madrid', 'Barcelona', 'Valencia', 'Seville', 'Málaga'], POL: ['Warsaw', 'Kraków', 'Wrocław', 'Gdańsk', 'Poznań'],
+    NOR: ['Oslo', 'Bergen', 'Trondheim', 'Ulsteinvik'], SWE: ['Stockholm', 'Gothenburg', 'Malmö', 'Uppsala'], SUI: ['Zurich', 'Bern', 'Geneva', 'Lausanne', 'Basel'],
+    IRL: ['Dublin', 'Cork', 'Limerick', 'Galway'], POR: ['Lisbon', 'Porto', 'Coimbra', 'Braga'], CZE: ['Prague', 'Brno', 'Ostrava', 'Plzeň'], UKR: ['Kyiv', 'Kharkiv', 'Lviv', 'Dnipro', 'Odesa'],
+    TUR: ['Istanbul', 'Ankara', 'Izmir', 'Bursa'], JPN: ['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Sapporo'], CHN: ['Beijing', 'Shanghai', 'Guangzhou', 'Chengdu', 'Zhaoqing', 'Wuhan'],
+    KOR: ['Seoul', 'Busan', 'Daegu', 'Incheon'], IND: ['Delhi', 'Mumbai', 'Bengaluru', 'Chennai', 'Kochi', 'Bhubaneswar'], QAT: ['Doha', 'Al Rayyan', 'Al Wakrah'],
+    KSA: ['Riyadh', 'Jeddah', 'Dammam'], BRN: ['Manama', 'Riffa', 'Muharraq'], AUS: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Gold Coast'], NZL: ['Auckland', 'Wellington', 'Christchurch', 'Hamilton'],
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

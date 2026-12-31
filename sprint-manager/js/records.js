@@ -49,7 +49,7 @@
     const who = a.name + ' (' + a.country + ')';
     if (R.world[ev] && t < R.world[ev].t) {
       const prev = R.world[ev];
-      R.world[ev] = { t, who, id: a.id, year: state.year, where, player: !!a.player };
+      R.world[ev] = { t, who, id: a.id, year: state.year, where, player: !!a.player, prev };
       state.wrHistory.push({ ev, t, who, year: state.year, wk: state.wk, prev: prev.t, player: !!a.player });
       OSS.Game.news(state, (a.player ? '★ ' : '') + 'World record! ' + who + ' ran ' + fmt(t) + ' in the ' + OSS.EVENTS[ev].name + (OSS.EVENTS[ev].sex === 'W' ? ' (women)' : ' (men)') + ' at ' + where + '. The old mark was ' + fmt(prev.t) + '.', 'wr');
       out.push('WR');
@@ -58,7 +58,7 @@
     if (olympic && R.oly[ev] && t < R.oly[ev].t) { R.oly[ev] = { t, who, year: state.year, player: !!a.player }; out.push('OR'); }
     const nat = R.nat[a.country];
     if (nat && nat[ev] && t < nat[ev].t) {
-      nat[ev] = { t, who: a.name, year: state.year, player: !!a.player };
+      nat[ev] = { t, who: a.name, id: a.id, year: state.year, player: !!a.player, prev: nat[ev].prev ? { t: nat[ev].t, who: nat[ev].who, id: nat[ev].id, year: nat[ev].year } : nat[ev] };
       out.push('NR');
       if (a.country === state.country && a.player) { OSS.Game.earn(state, 10, 'National record bonus'); OSS.Game.news(state, 'National record for ' + a.name + ': ' + fmt(t) + ' in the ' + OSS.EVENTS[ev].name + '.', 'nr'); }
     }

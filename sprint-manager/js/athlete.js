@@ -24,6 +24,33 @@
   };
   OSS.ARCH = ARCH;
 
+  // Body, background and character. Heights and masses follow typical elite values by event group.
+  const BODY = {
+    M: { short: [179, 6, 24.4], long: [185, 5, 23.3], quarter: [186, 5, 22.6], hurdler: [188, 4, 23.2], lhurdler: [187, 5, 22.4] },
+    W: { short: [166, 6, 21.6], long: [172, 5, 20.9], quarter: [174, 5, 20.4], hurdler: [171, 5, 21.0], lhurdler: [174, 5, 20.3] },
+  };
+  const TRAITS = [
+    ['Workhorse', 'Trains harder than anyone: develops 8% faster.'],
+    ['Lazy talent', 'Gifted but coasts in training: develops 10% slower.'],
+    ['Principled', 'Will never take part in a doping programme.'],
+    ['Win at all costs', 'Will take any edge offered, legal or not.'],
+    ['Media star', 'Sponsors love them: worth half as much again.'],
+    ['Team player', 'Lifts the relay squad: better baton exchanges.'],
+    ['Quiet professional', 'Low-key and reliable.'],
+    ['Showboat', 'Thrives on attention; a big crowd adds a little speed.'],
+  ];
+  OSS.TRAITS = Object.fromEntries(TRAITS);
+  function bio(rng, country, sex, arch, birthYear) {
+    const b = BODY[sex][arch];
+    const h = Math.round(rng.normal(b[0], b[1]));
+    const bmi = rng.normal(b[2], 0.9);
+    const towns = (OSS.CITIES && OSS.CITIES[country]) || ['the capital'];
+    const r = rng.next();
+    const trait = r < 0.12 ? 'Workhorse' : r < 0.2 ? 'Lazy talent' : r < 0.34 ? 'Principled' : r < 0.44 ? 'Win at all costs' : r < 0.52 ? 'Media star' : r < 0.6 ? 'Team player' : r < 0.68 ? 'Showboat' : 'Quiet professional';
+    return { heightCm: h, massKg: Math.round(bmi * (h / 100) * (h / 100)), hometown: rng.pick(towns), dob: { y: birthYear, m: rng.int(1, 12), d: rng.int(1, 28) }, leadLeg: rng.chance(0.6) ? 'Left' : 'Right', trait, health: 100, injHist: [] };
+  }
+  OSS.bio = bio;
+
   let NEXT_ID = 1;
   OSS.setNextId = (n) => { NEXT_ID = n; };
   OSS.getNextId = () => NEXT_ID;
@@ -37,7 +64,10 @@
   function age(a, year) { return year - a.born; }
 
   function attr(a, k, year) {
-    return a.pot[k] + ageCurve(age(a, year), a.peakAge) * AGE_SENS[k] - a.def[k];
+    let ac = ageCurve(age(a, year), a.peakAge) * AGE_SENS[k];
+    if (ac < 0 && age(a, year) > a.peakAge && a.ageSlow) ac *= 0.85;
+    if (ac < 0 && age(a, year) > a.peakAge && a.health !== undefined && a.health < 60) ac *= 1 + (60 - a.health) / 60;
+    return a.pot[k] + ac - a.def[k] + ((a.boost && a.boost[k]) || 0);
   }
 
   // Human limits: gains above 92 come harder, so the best athletes cluster just under the world records
@@ -79,6 +109,7 @@
       name: o.name || makeName(rng, o.country, sex),
       sex, country: o.country, arch, born: o.year - o.age, peakAge: +peakAge.toFixed(2),
       pot, def: {},
+      ...bio(rng, o.country, sex, arch, o.year - o.age),
       consistency: clamp(Math.round(rng.normal(60, 15)), 20, 98),
       mentality: clamp(Math.round(rng.normal(60, 15)), 20, 98),
       durability: clamp(Math.round(rng.normal(58, 16)), 15, 98),
@@ -123,6 +154,8 @@
     h *= 1 + Math.max(0, ag - 27) * 0.06;
     h *= 1 - 0.09 * (prog.staff.medical || 0);
     h *= 1 - 0.35 * (a.robust || 0);
+    if (prog.mods) h *= prog.mods.injMul;
+    if (a.health !== undefined && a.health < 75) h *= 1 + (75 - a.health) / 35;
     if (a.wkSinceInj < 10) h *= 1.8;
     return h;
   }
@@ -130,8 +163,10 @@
   function injure(a, rng, prog, log, where) {
     const t = rng.weighted(OSS.INJURIES, (x) => x.w);
     let weeks = rng.int(t.weeks[0], t.weeks[1]);
-    weeks = Math.max(1, Math.round(weeks * (1 - 0.06 * (prog ? prog.staff.medical : 0))));
+    weeks = Math.max(1, Math.round(weeks * (1 - 0.06 * (prog ? prog.staff.medical : 0)) * (prog && prog.mods ? prog.mods.injWeeks : 1)));
     a.injury = { name: t.name, weeks, total: weeks };
+    (a.injHist = a.injHist || []).push({ name: t.name, weeks, where: where || '', year: OSS._year || 0 });
+    if (a.injHist.length > 25) a.injHist.shift();
     a.injCount++;
     if (t.potLoss) for (const k of ['acc', 'top', 'send']) a.pot[k] -= t.potLoss * rng.range(0.5, 1);
     if (log) log(a, t.name, weeks, where);
@@ -156,7 +191,8 @@
     const ag = age(a, year);
     const L = load * f.fat;
     const eff = a.fatigue > 6 ? Math.max(0.3, 1 - (a.fatigue - 6) * 0.08) : 1;
-    const rate = lf * trainability(ag) * (0.10 + 0.035 * coach) * eff;
+    const traitMul = a.trait === 'Workhorse' ? 1.08 : a.trait === 'Lazy talent' ? 0.9 : 1;
+    const rate = lf * trainability(ag) * (0.10 + 0.035 * coach) * eff * traitMul * (prog.mods ? prog.mods.rateMul * (a.plan.auto ? prog.mods.autoMul : 1) : 1);
     const floor = -(0.15 * coach);
     for (const k of OSS.ATTRS) {
       const w = f.dev[k] || 0;
@@ -166,8 +202,8 @@
     }
     a.acute = L;
     a.chronic = a.chronic * 0.75 + L * 0.25;
-    a.fatigue = a.fatigue * 0.55 + L * 0.6;
-    a.sharp = clamp(a.sharp + f.sharp * (0.5 + lf * 0.5) - 0.01, 0, 1);
+    a.fatigue = a.fatigue * (prog.mods ? prog.mods.fatDecay : 0.55) + L * 0.6;
+    a.sharp = clamp(a.sharp + f.sharp * (0.5 + lf * 0.5) - 0.01 + (prog.mods ? prog.mods.sharpAdd : 0), 0, 1);
     a.robust = clamp((a.robust || 0) + f.robust - 0.004, 0, 1);
     const h = injuryHazard(a, year, prog, L);
     if (rng.chance(h)) injure(a, rng, prog, log, 'training');

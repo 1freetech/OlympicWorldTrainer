@@ -33,7 +33,9 @@
       history: { games: [], worlds: [], indoor: [] }, legends: [], prospects: [], seasons: [], over: false,
       lastRace: {}, autoManage: !!opts.autoManage, autoEntries: opts.autoEntries !== false, autoProgramme: !!opts.autoProgramme, quality: opts.quality || null,
     };
+    state.science = opts.science !== false;
     OSS.Records.init(state);
+    OSS.Lab.init(state);
     W().init(state, RNG);
     // starting squad: a mix of a proven senior, two developing athletes and a junior
     const base = 66 + 14 * ((c.dM + c.dF) / 2);
@@ -57,7 +59,8 @@
 
   function funding(state) {
     const c = OSS.COUNTRY[state.country];
-    return Math.round(90 + c.wealth * 420 + Math.min(320, state.prog.fame * 0.8));
+    const lab = state.lab || { fundingCut: 0, integrity: 70 };
+    return Math.round((90 + c.wealth * 420 + Math.min(320, state.prog.fame * 0.8)) * (1 - (lab.fundingCut || 0)) * (0.92 + lab.integrity / 900));
   }
   function costs(state) {
     let k = 0;
@@ -87,7 +90,7 @@
     return (a, ev) => {
       const indoorEv = OSS.EVENTS[ev] && OSS.EVENTS[ev].indoor;
       if (a.player) {
-        let m = Ath().formMod(a) + (state.prog.staff.science >= 3 ? 0.4 : 0);
+        let m = Ath().formMod(a) + (state.prog.staff.science >= 3 ? 0.4 : 0) + OSS.Lab.raceDayBoost(a) + ((state.prog.mods && state.prog.mods.taper) || 0) * (a.chronic > 2.8 && a.acute < 0.75 * a.chronic ? 1 : 0);
         if (indoorEv && state.prog.staff.facilities < 1 && !OSS.COUNTRY[state.country].ind) m -= 1.5;
         return m;
       }
@@ -126,6 +129,7 @@
 
   function available(state, a) {
     if (a.retired) return false;
+    if (a.ban && state.year < a.ban.until) return false;
     if (a.player) return !a.injury;
     return W().aiAvailable(a, state.wk);
   }
@@ -240,6 +244,7 @@
     const strength = -legs.reduce((s, a, i) => s + OSS.Race.legTime(a, kind, i, state.year, () => 0), 0);
     let coh = state.cohesion[country] || 0.5;
     if (country === state.country && legs.some((a) => a.player)) coh = Math.min(1, coh + state.prog.cohesion);
+    coh = Math.min(1, coh + 0.04 * legs.filter((a) => a.trait === 'Team player').length);
     return { country, legs, strength, cohesion: coh };
   }
 
@@ -371,6 +376,7 @@
       if (hasPlayer || m.major) store.relays[rid] = { rounds: res.rounds.filter((rd) => rd.name === 'Final' || rd.heats.some((h) => h.results.some((x) => x.player))) };
     }
     if (m.major) recordHistory(state, m, store);
+    if (involved) OSS.Lab.afterMeet(state, m, store, r);
     if (involved || m.major || Object.keys(store.events).length) {
       state.results[m.id] = store;
       state.resultsOrder.push(m.id);
@@ -386,14 +392,14 @@
       const fin = store.events[ev].rounds.find((r) => r.name === 'Final');
       if (!fin) continue;
       const res = fin.heats[0].results;
-      h.finals[ev] = { wind: fin.heats[0].wind, top: res.map((x) => ({ name: x.name, country: x.country, t: x.t, place: x.place, status: x.status, player: x.player, rec: x.rec })) };
+      h.finals[ev] = { wind: fin.heats[0].wind, top: res.map((x) => ({ id: x.id, name: x.name, country: x.country, t: x.t, place: x.place, status: x.status, player: x.player, rec: x.rec })) };
       res.forEach((x) => { if (x.place && x.place <= 3) tally(x.country, x.place); });
     }
     for (const rid in store.relays) {
       const fin = store.relays[rid].rounds.find((r) => r.name === 'Final');
       if (!fin) continue;
       const res = fin.heats[0].results;
-      h.finals[rid] = { top: res.map((x) => ({ name: OSS.COUNTRY[x.country].name, country: x.country, t: x.t, place: x.place, status: x.status, player: x.player, runners: x.runners.map((q) => q.name), rec: x.rec })) };
+      h.finals[rid] = { top: res.map((x) => ({ name: OSS.COUNTRY[x.country].name, country: x.country, t: x.t, place: x.place, status: x.status, player: x.player, runners: x.runners.map((q) => q.name), ids: x.runners.map((q) => q.id), rec: x.rec })) };
       res.forEach((x) => { if (x.place && x.place <= 3) tally(x.country, x.place); });
     }
     (m.type === 'olympics' ? state.history.games : m.type === 'worlds' ? state.history.worlds : state.history.indoor).push(h);
@@ -541,7 +547,7 @@
       const peak = OSS.drawPeak(r, depth, 0.5 * lv);
       const a = Ath().create(r, { sex, country: c.code, year: state.year + 1, age: ag, peak, def: 4 + r.range(0, 3), player: true });
       a.indoorSeason = !!c.ind && a.arch !== 'quarter' && a.arch !== 'lhurdler';
-      const err = (5 - lv) * 1.3;
+      const err = (5 - lv) * 1.3 * OSS.Lab.mods(state).scoutErr;
       const est = peak + r.normal(0, err);
       const fee = Math.round(Math.max(5, Math.min(140, 10 + (est - 78) * 4)));
       state.prospects.push({ id: a.id, a, est: Math.round(est * 10) / 10, err: Math.round(err * 10) / 10 + 1, fee, main: Ath().mainEvent(a) });
@@ -567,8 +573,9 @@
 
   function altitudeCamp(state, id) {
     const a = state.athletes[id];
-    if (!a || state.prog.staff.facilities < 2 || state.prog.budget < 15 || a.camp) return false;
-    earn(state, -15, 'Altitude camp for ' + a.name);
+    const cost = OSS.Lab.mods(state).campCost;
+    if (!a || state.prog.staff.facilities < 2 || state.prog.budget < cost || a.camp) return false;
+    earn(state, -cost, 'Altitude camp for ' + a.name);
     a.camp = 5;
     return true;
   }
@@ -581,8 +588,11 @@
 
   // ---------- season end ----------
   function seasonEnd(state) {
+    OSS.Lab.seasonEnd(state, rng(state));
     const inc = funding(state), out = costs(state);
     earn(state, inc, 'Federation funding for ' + (state.year + 1));
+    const spons = squad(state).reduce((s, a) => s + OSS.Lab.sponsorValue(state, a), 0);
+    if (spons) earn(state, spons, 'Sponsorship for your athletes');
     earn(state, -out, 'Staff and athlete stipends');
     const sq = squad(state);
     const summary = { year: state.year, budget: state.prog.budget, medals: 0, golds: 0, athletes: sq.map((a) => ({ id: a.id, name: a.name, sb: Object.assign({}, a.sb) })) };
@@ -647,6 +657,9 @@
     const r = rng(state);
     state._weekNews = [];
     const report = { year: state.year, wk: state.wk, meets: [] };
+    OSS.Lab.tickWeek(state, r);
+    state.prog.mods = OSS.Lab.mods(state);
+    if (state.over) { state.rngS = r.s; return { year: state.year, wk: state.wk, meets: [], news: state._weekNews }; }
     if (state.autoManage || state.autoEntries) { autoEnter(state); autoOpenMeets(state); }
     if (state.autoManage || state.autoProgramme) autoProgramme(state);
     // national championships always get entries; big championships pick by selection
@@ -657,8 +670,9 @@
         if (name) news(state, b.name + ' has a ' + name.toLowerCase() + ' from ' + where + ' and is out for about ' + w + ' weeks.', 'injury');
         else news(state, b.name + ' is back in full training.', 'info');
       });
-      if (camp) { for (const k of OSS.ATTRS) a.def[k] = Math.max(-(0.15 * state.prog.staff.coaching), a.def[k] - 0.03); a.camp--; }
+      if (camp) { for (const k of OSS.ATTRS) a.def[k] = Math.max(-(0.15 * state.prog.staff.coaching), a.def[k] - 0.03 * state.prog.mods.campPower); a.camp--; }
     }
+    state.prog.mods = OSS.Lab.mods(state);
     const thisWeek = state.cal.filter((m) => m.wk === state.wk);
     for (const m of thisWeek) {
       const s = processMeet(state, m);
@@ -707,6 +721,11 @@
   function deserialize(json) {
     const s = JSON.parse(json);
     OSS.setNextId(s.nextId || 100000);
+    // older saves: add the science lab and athlete profiles
+    if (s.science === undefined) s.science = true;
+    OSS.Lab.init(s);
+    const r0 = new OSS.RNG((s.seed ^ 0x9e3779b9) >>> 0);
+    for (const id in s.athletes) { const a = s.athletes[id]; if (!a.heightCm) Object.assign(a, OSS.bio(r0, a.country, a.sex, a.arch, a.born)); }
     RNG = new OSS.RNG(s.rngS);
     return s;
   }
