@@ -1,0 +1,77 @@
+# Olympic World: Sprint Program
+
+A 3D Olympic sprint career strategy game that runs in the browser. You pick a country, coach a group of
+sprinters and hurdlers, and take them through 96 years of real-style seasons, from Los Angeles 2028 to the
+2120 Games.
+
+## Play
+
+The game uses ES modules, so it needs to be served over http (browsers block 3D modules on pages opened from a file):
+
+```
+cd sprint-manager
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. Any static host works too (GitHub Pages, Netlify).
+
+Controls: **Next week** trains for a week, **Play to next race** runs until your athletes race, **Sim season** and
+**Sim to the next Games** fast-forward. Keyboard: `n` next week, `r` next race. Graphics quality is in Settings.
+
+## What you do
+
+- **Choose a country** from 45 sprint nations. Each has its own talent depth, funding, national championships
+  (name and month), indoor nationals, and Olympic selection policy:
+  - *Trials*: top three at the national trials with a qualifying mark (United States, Jamaica).
+  - *Champion first*: the national champion with a mark goes, then the best ranked (most federations).
+  - *Ranking*: best ranked athletes with a mark.
+- **Plan training** for every athlete each week: focus (general preparation, strength and power, max speed,
+  speed endurance, special endurance, hurdle technique, race sharpening, recovery) and load (off to very hard).
+  An assistant coach can plan it for you.
+- **Enter meets**: indoor tour, Diamond League (invitation only, roughly the world top 20), open meetings,
+  national championships, continental championships, Commonwealth, Pan American and Asian Games, World Relays,
+  World Indoors, World Championships and the Olympics.
+- **Run the programme**: budget, federation funding that grows with medals, five staff areas (coaching,
+  medical, sports science, scouting, facilities), scouting prospects every October, altitude and relay camps.
+- **Watch races in 3D**: a floodlit Olympic stadium or an indoor arena with a banked 200m oval, a crowd of up
+  to 26,000, real track markings, hurdles at the correct spacing and heights, relays with baton changes, and a
+  broadcast camera (lane introductions, on your marks, rail camera, helicopter on the bends, slow-motion finish).
+
+## The realism model
+
+| Area | How it works | Source |
+| --- | --- | --- |
+| Records | World and Olympic records start at their real values (end of 2026); records can fall in the game. | World Athletics record lists |
+| LA 2028 | Athletics 15 to 30 July; women's 100m opens the Games with all rounds on one day; repechage rounds; mixed 4x100m debut; entry standards (for example 9.93 and 10.96 for the 100m). | World Athletics LA28 schedule and qualification system |
+| Hosts | Los Angeles 2028, Brisbane 2032, Beijing 2027 Worlds, Odisha 2028 and Astana 2030 World Indoors are real. Later hosts are drawn from cities that have bid or shown interest. | World Athletics, IOC |
+| Age curve | Improvement through the late teens, a peak around 25 to 27 (later for women over 200m and 400m), then a decline that speeds up after 30. | Studies of elite sprinters' peak performance age |
+| Training | Each focus develops specific abilities (acceleration, max velocity, speed endurance, 400m endurance, hurdle technique, start). Juniors respond most. Sharpness rises with speed work and races and falls in base blocks, so you peak by tapering. | Training periodisation practice |
+| Injuries | Weekly risk rises with sudden load jumps (acute to chronic load ratio above 1.3 and 1.5), fatigue, age, low durability and a recent injury. Hamstring strains are the most common; Achilles ruptures are rare and career-threatening. | Sprint injury research |
+| Races | Reaction times and false starts, legal wind up to +2.0 m/s, heats, repechage, semi-finals and finals with time qualifiers, easing off in early rounds, big-race temperament. | World Athletics rules |
+| Depth | The world field of about 1,700 computer athletes is tuned so a season has roughly 30 men under 10.00 and 30 women under 11.00 in the 100m. | Recent world lists |
+
+National records before 2027 are estimates based on each country's sprint depth, and are labelled that way in the game.
+
+## Code
+
+| File | What it does |
+| --- | --- |
+| `js/data.js` | Events, records, countries and their national championships, training focuses, staff, injuries, kits |
+| `js/athlete.js` | Athlete creation, ability, age curve, weekly training, injuries, form |
+| `js/calendar.js` | The season calendar for any year from 2027 to 2120 |
+| `js/race.js` | Race simulation, rounds and relays |
+| `js/world.js` | The computer-controlled world field, background meetings, world lists |
+| `js/records.js` | World, Olympic and national records |
+| `js/game.js` | Game state, the weekly loop, selection, money, scouting, saving |
+| `js/scene3d.js` | The 3D stadium and indoor arena (three.js) |
+| `js/race3d.js` | 3D runners, race playback and the broadcast camera |
+| `js/app.js` | The game screens |
+| `vendor/three` | three.js r188 (MIT licence) |
+
+The simulation files are plain scripts with no build step, so they also run in Node:
+
+```
+node test/full-career.test.js
+```
+
+That test plays two complete 96-year careers and checks the Olympic results, record rates and save size.
