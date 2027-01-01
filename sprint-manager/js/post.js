@@ -17,7 +17,7 @@ const U = (v) => ({ value: v });
 export class Film {
   constructor(renderer, q) {
     this.r = renderer; this.q = q;
-    this.view = { focus: 20, dof: 0, blur: 0, vignette: 0.32 };
+    this.view = { focus: 20, dof: 0, blur: 0, vignette: 0.24 };
     const hdr = { type: THREE.HalfFloatType, format: THREE.RGBAFormat };
     this.scene = new THREE.WebGLRenderTarget(4, 4, { ...hdr, samples: q.msaa });
     this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);

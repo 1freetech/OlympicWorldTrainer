@@ -187,7 +187,7 @@ export class RacePlayer {
   // What happens after the line: ease down, then react to the result.
   after(S, e, rn, d, v, t) {
     if (v > 0.9) { rn.pose('run', { v, vmax: e.v || 10, lean: 0, dt: S.dt }); return; }
-    const pl = e.r.place, tt = t + hashId(rn.info.id) * 5; rn.pose(pl === 1 ? 'celebrate' : pl && pl <= 3 ? 'idle' : hashId(rn.info.id + 3) < 0.6 ? 'slump' : 'idle', { t: tt, variant: pl === 2 || pl === 3 ? (hashId(rn.info.id + 9) < 0.5 ? 2 : 1) : 1, dt: S.dt });
+    const pl = e.r.place, tt = t + hashId(rn.info.id) * 5; rn.pose(pl === 1 ? 'celebrate' : pl && pl <= 3 ? 'idle' : hashId(rn.info.id + 3) < 0.6 ? 'slump' : 'idle', { t: tt, variant: pl === 2 || pl === 3 ? (hashId(rn.info.id + 9) < 0.5 ? 2 : 1) : 1, tired: pl && pl <= 3 ? 2 : 1, dt: S.dt });
   }
   advance(rn, d, v, vmax) { const x = rn.seen === undefined ? d : rn.seen; rn.seen = d; rn.phase += clamp(d - x, 0, 3) / (2 * rn.stepLen(v, vmax)); }
 

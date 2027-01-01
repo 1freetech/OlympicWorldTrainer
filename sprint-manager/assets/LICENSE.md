@@ -1,6 +1,6 @@
 # Where these assets come from
 
-The body mesh, body shapes, skins, eyes, hair, brows, lashes, shoes and the spectators' clothes come from
+The body mesh, body shapes, expressions, skins, eyes, teeth, hair, brows, lashes, shoes and the spectators' clothes come from
 [MakeHuman](https://github.com/makehumancommunity/makehuman). The MakeHuman team released the assets bundled with
 the program under **CC0 1.0** (public domain dedication); see `LICENSE.md` in that repository. Some older copies of
 the same files still carry the earlier AGPL header; the CC0 release covers the bundled items used here. No

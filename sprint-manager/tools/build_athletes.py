@@ -14,6 +14,7 @@ from PIL import Image, ImageFilter
 ap = argparse.ArgumentParser()
 ap.add_argument('--mesh', required=True); ap.add_argument('--proxies', required=True); ap.add_argument('--textures', required=True)
 ap.add_argument('--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'))
+ap.add_argument('--mesh-only', action='store_true', help='skip the textures')
 ap.add_argument('--crowd', help='also write street-clothes data here for tools/bake_crowd.js')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
@@ -63,7 +64,19 @@ def body(sex):
     return d
 
 
+def both(n, k=1.0): return k * (target(n % 'l') + target(n % 'r'))
+
+
 BASE = {'M': V + body('male'), 'W': V + body('female')}
+# muscle sliders also harden the face: give women the average-muscle face above the neck, then soften jaw, brow and lips
+soft = np.zeros((NV, 3))
+for w, wf in {'average': 0.8, 'min': 0.2}.items(): soft += wf * target(f'macrodetails/universal-female-young-averagemuscle-{w}weight')
+up = np.clip((BASE['W'][:, 1:2] - 5.7) / 0.5, 0, 1)
+hard = sum(mf * wf * target(f'macrodetails/universal-female-young-{m}muscle-{w}weight') for m, mf in {'max': 0.62, 'average': 0.38}.items() for w, wf in {'average': 0.72, 'min': 0.28}.items())
+BASE['W'] = BASE['W'] + up * ((soft - soft[up[:, 0] == 1].mean(0)) - (hard - hard[up[:, 0] == 1].mean(0)))
+for n, k in [('chin/chin-width-decr', .35), ('chin/chin-jaw-drop-decr', .3), ('chin/chin-prominent-decr', .2), ('eyebrows/eyebrows-trans-up', .35), ('mouth/mouth-upperlip-volume-incr', .3), ('mouth/mouth-lowerlip-volume-incr', .25),
+             ('nose/nose-scale-horiz-decr', .25), ('forehead/forehead-nubian-decr', .15), ('head/head-oval', .3)]: BASE['W'] = BASE['W'] + k * target(n)
+BASE['W'] = BASE['W'] + both('eyes/%s-eye-scale-incr', .3) + both('cheek/%s-cheek-bones-incr', .2)
 DELTAS = {
     'M_african': target('macrodetails/african-male-young'), 'M_asian': target('macrodetails/asian-male-young'), 'M_caucasian': target('macrodetails/caucasian-male-young'),
     'W_african': target('macrodetails/african-female-young'), 'W_asian': target('macrodetails/asian-female-young'), 'W_caucasian': target('macrodetails/caucasian-female-young'),
@@ -75,6 +88,18 @@ for key, lo, hi in [('noseW', 'nose/nose-scale-horiz-decr', 'nose/nose-scale-hor
                     ('hump', 'nose/nose-hump-decr', 'nose/nose-hump-incr')]:
     DELTAS[key + '-'] = target(lo); DELTAS[key + '+'] = target(hi)
 DELTAS['headSquare'] = target('head/head-square'); DELTAS['headOval'] = target('head/head-oval')
+
+for key, lo, hi in [('lips', 'mouth/mouth-lowerlip-volume-decr', 'mouth/mouth-lowerlip-volume-incr'), ('mouthW', 'mouth/mouth-scale-horiz-decr', 'mouth/mouth-scale-horiz-incr'), ('jaw', 'chin/chin-jaw-drop-decr', 'chin/chin-jaw-drop-incr'),
+                    ('browY', 'eyebrows/eyebrows-trans-down', 'eyebrows/eyebrows-trans-up')]:
+    DELTAS[key + '-'] = target(lo); DELTAS[key + '+'] = target(hi)
+DELTAS['cheek-'] = both('cheek/%s-cheek-volume-decr'); DELTAS['cheek+'] = both('cheek/%s-cheek-volume-incr')
+# expressions, played back every frame on athletes near the camera
+X = lambda n: target('expression/units/caucasian/' + n)
+LR = lambda n: X(n % 'left') + X(n % 'right')
+EXPR = {'blink': LR('eye-%s-closure'), 'squint': LR('eye-%s-slit'), 'frown': LR('eyebrows-%s-down') + LR('eyebrows-%s-inner-up') * 0.2 + X('nose-compression'), 'lift': LR('eyebrows-%s-up') + LR('eyebrows-%s-inner-up') * 0.4,
+        'jaw': X('mouth-open'), 'smile': X('mouth-corner-puller') + 0.5 * X('mouth-upward-retraction') + 0.3 * LR('eye-%s-slit'), 'teeth': 0.5 * X('mouth-parling') + 0.9 * X('mouth-upward-retraction') + 0.5 * X('mouth-elevation'),
+        'strain': 0.15 * X('mouth-retraction') + 0.9 * X('neck-platysma') + LR('nose-%s-dilatation'), 'press': X('mouth-compression')}
+for k, d in EXPR.items(): DELTAS['x_' + k] = d
 
 # ---------- reduced skeleton ----------
 sk = json.load(open(a.mesh + '/rigs/default.mhskel'))
@@ -178,7 +203,7 @@ render_mesh('suit', G['helper-tights'], VT, None)
 
 PROX = {'shoes': 'clothes/shoes06/shoes06', 'hair_short01': 'hair/short01/short01', 'hair_short02': 'hair/short02/short02', 'hair_short04': 'hair/short04/short04',
         'hair_afro': 'hair/afro01/afro01', 'hair_braid': 'hair/braid01/braid01', 'hair_pony': 'hair/ponytail01/ponytail01', 'brow': 'eyebrows/eyebrow001/eyebrow001', 'browW': 'eyebrows/eyebrow010/eyebrow010',
-        'lash': 'eyelashes/eyelashes01/eyelashes01', 'eyes': 'EYES'}
+        'lash': 'eyelashes/eyelashes01/eyelashes01', 'eyes': 'EYES', 'teeth': 'teeth/teeth_base/teeth_base'}
 prox_scale = {}
 
 
@@ -211,7 +236,7 @@ def proxy(name, p):
     put(name + '_ref', np.array(refs, np.uint16)); put(name + '_w', np.array(ws, np.float32)); put(name + '_off', np.array(off, np.float32))
     prox_scale[name] = sc
     W = (WM[np.array(refs)] * np.clip(np.array(ws), 0, None)[:, :, None]).sum(1)
-    if name.split('_')[0] in ('hair', 'brow', 'browW', 'lash', 'eyes'): W[:] = 0; W[:, BONES.index('head')] = 1
+    if name.split('_')[0] in ('hair', 'brow', 'browW', 'lash', 'eyes', 'teeth'): W[:] = 0; W[:, BONES.index('head')] = 1
     i, w = top4(W); put(name + '_skinI', i); put(name + '_skinW', w)
     render_mesh(name, [f for gg in g.values() for f in gg], vt)
     return hide
@@ -238,6 +263,9 @@ print('human.bin', len(blob) // 1024, 'KB')
 
 
 if a.crowd: raise SystemExit  # street clothes only; the athlete textures are unchanged
+
+
+if a.mesh_only: raise SystemExit
 
 
 # ---------- textures ----------
@@ -277,6 +305,7 @@ for n, f in {'hair_short01': 'hair/short01/short01_diffuse.png', 'hair_short02':
     lum = (px[..., :3] @ [.3, .59, .11]); m = al[..., 0] > .5; lum = lum / max(1, np.percentile(lum[m], 92)) * 200
     lum = np.where(al[..., 0] > .05, lum, 90); px[..., :3] = np.clip(lum, 0, 255)[..., None]
     Image.fromarray(px.astype(np.uint8)).save(f'{a.out}/{n}.webp', quality=82, method=6)
+tx('teeth/materials/teeth.png' if os.path.exists(a.textures + '/teeth/materials/teeth.png') else 'teeth/teeth.png').convert('RGB').resize((256, 256), Image.LANCZOS).save(a.out + '/teeth.jpg', quality=88)
 for c in ('brown', 'brownlight', 'blue', 'green'):
     tx(f'eyes/materials/{c}_eye.png').convert('RGB').resize((256, 256), Image.LANCZOS).save(f'{a.out}/eye_{c}.jpg', quality=90)
 print('textures', sum(os.path.getsize(os.path.join(a.out, f)) for f in os.listdir(a.out)) // 1024, 'KB total')

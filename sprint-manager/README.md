@@ -47,7 +47,7 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
 - **Watch races in 3D**: a floodlit Olympic stadium or an indoor arena with a banked 200m oval, a crowd of up
   to 40,000, real track markings, hurdles at the correct spacing and heights, relays with baton changes, and a
   broadcast camera (lane introductions, on your marks, rail camera, slow-motion finish, winner's close-up). Athletes are
-  full human models with their own build, face, skin, hair and national kit.
+  full human models with their own build, face, skin, hair and national kit. Up close they blink, strain, pant and smile.
 
 ## Graphics settings
 
@@ -89,7 +89,7 @@ National records before 2027 are estimates based on each country's sprint depth,
 | `js/game.js` | Game state, the weekly loop, selection, money, scouting, saving |
 | `js/scene3d.js` | The 3D stadium and indoor arena (three.js) |
 | `js/post.js` | The film pipeline: ambient occlusion, motion blur, depth of field, bloom, grading |
-| `js/human.js` | The athletes: body shapes, skin and kit shading, and the sprint, hurdle and start movement |
+| `js/human.js` | The athletes: body shapes, faces and expressions, hair, skin and kit shading, and the sprint, hurdle and start movement |
 | `js/race3d.js` | Race playback, relays and the broadcast camera |
 | `tools/` | Scripts that rebuild `assets/` from MakeHuman's CC0 files; not needed to play |
 | `js/app.js` | The game screens |
