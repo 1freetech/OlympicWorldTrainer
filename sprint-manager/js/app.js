@@ -1,6 +1,6 @@
 /* Olympic World: Sprint Program - the game screens, saving, and the bridge to the 3D venue. */
 import { Venue3D, detectQuality } from './scene3d.js';
-import { RacePlayer, ProfileViewer } from './race3d.js';
+import { RacePlayer, ProfileViewer, loadAthletes } from './race3d.js';
 
 const OSS = window.OSS;
 const G = OSS.Game, A = OSS.Athlete;
@@ -531,7 +531,7 @@ function recsView() {
 
 function setView() {
   const q = S.quality || detectQuality().level;
-  return `<h2>Settings</h2><div class="grid" style="margin-top:12px"><div class="card"><h3>Graphics</h3><p class="mute2">High uses shadows, a 26,000-strong crowd and bloom lighting. Use Medium or Low on phones.</p><div class="row">${['high', 'medium', 'low'].map((l) => `<button class="sm ${q === l ? 'pri' : ''}" data-q="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div></div>
+  return `<h2>Settings</h2><div class="grid" style="margin-top:12px"><div class="card"><h3>Graphics</h3><p class="mute2">Ultra and High add ambient occlusion, motion blur, film focus and up to 40,000 spectators, and want a real graphics card. Use Medium or Low on phones. The picture sharpens or softens by itself to keep the race smooth.</p><div class="row">${['ultra', 'high', 'medium', 'low'].map((l) => `<button class="sm ${q === l ? 'pri' : ''}" data-q="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div></div>
    <div class="card"><h3>Assistant</h3><label class="sel"><label><input type="checkbox" id="autoent2" ${S.autoEntries ? 'checked' : ''}> Enter meets for me</label></label><br><label class="sel" style="margin-top:6px"><label><input type="checkbox" id="autoprog" ${S.autoProgramme ? 'checked' : ''}> Run staff and signings for me</label></label></div>
    <div class="card"><h3>Save</h3><p class="mute2">The game saves in this browser after every week. Copy a save code to move a career to another browser.</p><div class="row"><button class="sm" id="save-now">Save now</button><button class="sm" id="copy-save">Copy save code</button><button class="sm" id="load-code">Load a save code</button></div></div>
    <div class="card"><h3>New career</h3><p class="mute2">This replaces the saved career in this browser.</p><button class="sm red" id="newgame">Start a new career</button></div></div>
@@ -559,7 +559,7 @@ function render() {
   if (pv) { pv.dispose(); try { pv.renderer.forceContextLoss(); } catch (e) {} pv = null; }
   app.innerHTML = shell();
   const pvc = $('#pv');
-  if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
+  if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }).catch((e) => console.error(e)); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
   const p = $('#panel'); if (p && !render.resetScroll) p.scrollTop = scroll; render.resetScroll = false;
   $('#b-week').onclick = () => step('week');
   $('#b-race').onclick = () => step('race');
@@ -651,7 +651,8 @@ function startScreen() {
   let pref = null;
   if (saved) { try { S = G.deserialize(saved); pref = S.quality; } catch (e) { S = null; } }
   try {
-    venue = new Venue3D($('#gl'), { quality: detectQuality(pref || undefined) });
+    const quality = detectQuality(pref || undefined); await loadAthletes(quality.level);
+    venue = new Venue3D($('#gl'), { quality });
     player = new RacePlayer(venue, null);
     venue.build('outdoor', { city: S ? OSS.COUNTRY[S.country].name : 'Los Angeles', session: 'evening', flag: S ? OSS.KIT[S.country] : OSS.KIT.USA });
   } catch (e) {
