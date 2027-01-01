@@ -36,6 +36,10 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
 - **Athlete profiles**: height, weight, hometown, date of birth, lead leg, a personality trait (Workhorse,
   Principled, Win at all costs, Media star and others), health, sponsor value, an ability radar, a season-best
   chart, injury history, medals, and a 3D model of the athlete built from their height and weight.
+- **Locker room**: change each athlete's skin, face shape and features, eyes, beard, hair style and colour, and add a
+  headband, sunglasses, arm sleeve, wristbands, tattoos, socks and spikes. Design a team kit (12 patterns, any colours,
+  six cuts, a team name and an emblem), or give one athlete a kit of their own. Custom kits are worn at every meet except
+  the Olympics, where everyone wears national colours.
 - **Science franchise mode** (chosen at the start, or play clean sport): a research tree that unlocks over the
   decades (biomechanics and wearables in 2027, AI training planners in 2035, genomic talent ID in 2040, robotic
   overspeed training in 2048, regenerative therapy in 2062), or the dark route: anabolic programmes, blood
@@ -48,6 +52,8 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
   to 40,000, real track markings, hurdles at the correct spacing and heights, relays with baton changes, and a
   broadcast camera (lane introductions, on your marks, rail camera, slow-motion finish, winner's close-up). Athletes are
   full human models with their own build, face, skin, hair and national kit. Up close they blink, strain, pant and smile.
+  Some outdoor meets are run in the rain on a wet track that mirrors the stadium (scenery only; it does not change results),
+  and confetti falls for the winner of a final.
 
 ## Graphics settings
 
@@ -87,7 +93,8 @@ National records before 2027 are estimates based on each country's sprint depth,
 | `js/records.js` | World, Olympic and national records |
 | `js/lab.js` | Science lab: research, doping programmes, testing, retests and sanctions |
 | `js/game.js` | Game state, the weekly loop, selection, money, scouting, saving |
-| `js/scene3d.js` | The 3D stadium and indoor arena (three.js) |
+| `js/wardrobe.js` | The locker room: looks, gear, kit designs, and which kit is worn at which meet |
+| `js/scene3d.js` | The 3D stadium and indoor arena, rain and confetti (three.js) |
 | `js/post.js` | The film pipeline: ambient occlusion, motion blur, depth of field, bloom, grading |
 | `js/human.js` | The athletes: body shapes, faces and expressions, hair, skin and kit shading, and the sprint, hurdle and start movement |
 | `js/race3d.js` | Race playback, relays and the broadcast camera |
@@ -100,6 +107,7 @@ The simulation files are plain scripts with no build step, so they also run in N
 ```
 node test/full-career.test.js
 node test/science.test.js
+node test/wardrobe.test.js
 ```
 
-The first test plays two complete 96-year careers and checks the Olympic results, record rates and save size. The second checks that research finishes and that doping is caught, banned and annulled.
+The first test plays two complete 96-year careers and checks the Olympic results, record rates and save size. The second checks that research finishes and that doping is caught, banned and annulled. The third checks who wears which kit, and that old and new saves load.

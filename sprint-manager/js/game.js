@@ -36,6 +36,7 @@
     state.science = opts.science !== false;
     OSS.Records.init(state);
     OSS.Lab.init(state);
+    OSS.Wardrobe.init(state);
     W().init(state, RNG);
     // starting squad: a mix of a proven senior, two developing athletes and a junior
     const base = 66 + 14 * ((c.dM + c.dF) / 2);
@@ -726,6 +727,7 @@
     OSS.Lab.init(s);
     const r0 = new OSS.RNG((s.seed ^ 0x9e3779b9) >>> 0);
     for (const id in s.athletes) { const a = s.athletes[id]; if (!a.heightCm) Object.assign(a, OSS.bio(r0, a.country, a.sex, a.arch, a.born)); }
+    OSS.Wardrobe.init(s);
     RNG = new OSS.RNG(s.rngS);
     return s;
   }

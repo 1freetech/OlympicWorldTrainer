@@ -56,6 +56,8 @@ class Boxes {
 }
 const std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
+const meta0 = (S) => S.meta || {};
+
 // ---------- the race player ----------
 export class RacePlayer {
   constructor(venue, hud) { this.venue = venue; this.hud = hud; this.group = null; this.speed = 1; this.cam = { id: '', pos: new V3(), look: new V3() }; }
@@ -65,7 +67,7 @@ export class RacePlayer {
       this.venue.scene.remove(this.group); for (const rn of this.cast || []) rn.dispose();
       disposeTree(this.group);
     }
-    this.group = null; this.cast = []; this.state = null; this.venue.onFrame = null; this.venue.tight = 0; this.venue.setExcite(0);
+    this.venue.sweep(); this.group = null; this.cast = []; this.state = null; this.venue.onFrame = null; this.venue.tight = 0; this.venue.setExcite(0);
   }
 
   // race: { ev, relay?, wind, results, lanes }, meta: { title, round, look, kind }
@@ -83,7 +85,7 @@ export class RacePlayer {
     const tMax = Math.max(...res.filter((r) => !r.status).map((r) => r.t), 1), S = (this.state = { race, meta, E, relay, indoor, T, dist, legLen, straight, tMax, t: -7.4, finished: [], slowmo: 0, done: false });
     // events that break for the inside: distance where runners may leave their lanes
     if (!straight && ((relay && dist === 1600) || (indoor && dist >= 400))) { const ri = T.R + 0.45, lap = lapLen(T.L, ri), aim = indoor ? 130 : 500; let best = 1e9; for (let n = 1; n < 12; n++) { const d = dist - n * lap + Math.PI * ri; if (Math.abs(d - aim) < Math.abs(best - aim)) best = d; } S.brk = best; S.ri = ri; }
-    const opts = { low: q.level === 'low', mask: !!q.motion }, make = (info) => { const rn = new Runner(info, opts); this.cast.push(rn); g.add(rn.root); rn.r = null; return rn; };
+    const opts = { low: q.level === 'low', mask: !!q.motion }, make = (info) => { if (meta.dress) Object.assign(info, meta.dress(info, relay)); const rn = new Runner(info, opts); this.cast.push(rn); g.add(rn.root); rn.r = null; return rn; };
     const entrants = (S.entrants = res.map((r) => {
       const lane = laneOf(r), o = { r, lane, runners: [], legs: [], d: 0, slot: 0 };
       if (relay) {
@@ -158,6 +160,7 @@ export class RacePlayer {
     const prog = clamp(leader.d / S.dist); this.venue.setExcite(S.finished.length ? 1 : t < -2.6 ? 0.22 : t < 0 ? 0.03 : 0.25 + 0.6 * prog * prog);
     const clockT = Math.max(0, S.finished.length ? S.finished[0].finish : t);
     this.venue.drawClock(OSS.fmt(S.finished.length ? S.finished[0].r.t : clockT), S.finished.length ? '#ffd34d' : '#ff3b2f');
+    if (meta0(S).party && S.finished.length && t > S.finished[0].finish + 1.6 && !S.party) { S.party = true; const w = S.finished[0], rn = w.runners[w.runners.length - 1], own = rn.info.kit, k = own ? own.colors : OSS.KIT[w.r.country] || ['#ffffff']; const p = rn.root.position; this.venue.confetti(new V3(p.x + (S.straight ? 5 : 3), p.y, p.z), ['#ffd34d', '#ffffff', ...k]); }
     this.director(S, leader, t, dt);
     if (this.hud) this.hud({ t: clockT, phase: t < 0 ? (t < -2.6 ? 'intro' : t < -1.3 ? 'marks' : 'set') : S.finished.length >= S.entrants.filter((e) => e.finish !== null).length ? 'done' : 'race', finished: S.finished.map((e) => e.r), entrants: S.entrants, state: S });
     if (S.entrants.every((e) => e.finish === null || e.finish <= t) && t > S.tMax + 2.5) {
@@ -293,6 +296,7 @@ export class RacePlayer {
 function hashCountry(c) { let h = 0; for (const ch of c) h = h * 31 + ch.charCodeAt(0); return Math.abs(h) * 10; }
 
 // ---------- a studio view of one athlete for the profile page ----------
+const _e = new V3();
 export class ProfileViewer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -319,12 +323,17 @@ export class ProfileViewer {
     this.timer = new THREE.Timer();
     const loop = () => { if (!this.alive) return; requestAnimationFrame(loop); this.frame(); };
     requestAnimationFrame(loop);
-    canvas.addEventListener('pointerdown', () => { this.mode = this.mode === 'idle' ? 'run' : this.mode === 'run' ? 'set' : this.mode === 'set' ? 'celebrate' : 'idle'; });
+    // drag to turn the athlete, tap to change what they are doing
+    this.turn = 0.35; this.drag = null; this.auto = true; this.zoom = 0; this.look = 'body';
+    canvas.style.touchAction = 'pan-y'; canvas.addEventListener('pointerdown', (e) => { this.drag = { x: e.clientX, turn: this.turn, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (x) {} });
+    canvas.addEventListener('pointermove', (e) => { if (!this.drag) return; const d = e.clientX - this.drag.x; this.drag.moved = Math.max(this.drag.moved, Math.abs(d)); if (this.drag.moved > 5) { this.auto = false; this.turn = this.drag.turn - d * 0.011; } });
+    const up = (e) => { const d = this.drag; this.drag = null; if (d && d.moved <= 5 && e.type === 'pointerup') this.mode = { idle: 'run', run: 'set', set: 'celebrate' }[this.mode] || 'idle'; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    this.eye = new V3(0, 1.35, 4.6); this.aim = new V3(0, 0.95, 0);
   }
   async show(info) {
     await loadAthletes(); if (!this.alive) return;
-    if (this.runner) { this.scene.remove(this.runner.root); this.runner.dispose(); }
-    this.runner = new Runner(info); this.scene.add(this.runner.root);
+    const old = this.runner, rn = new Runner(info); if (old) { rn.phase = old.phase; this.scene.remove(old.root); old.dispose(); }
+    this.runner = rn; this.scene.add(rn.root);
   }
   frame() {
     this.timer.update();
@@ -332,9 +341,11 @@ export class ProfileViewer {
     this.t += dt;
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 380;
     if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio())) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-    const a = this.t * this.spin * 0.5;
-    this.camera.position.set(Math.sin(a) * 4.6, 1.35, Math.cos(a) * 4.6);
-    this.camera.lookAt(0, 0.95, 0); this.rigL.rotation.y = a;
+    if (this.auto && !this.drag && this.mode !== 'set') this.turn += dt * (this.look === 'body' ? 0.3 : 0.12);
+    const a = this.turn, top = this.runner ? this.runner.scale * 1.66 : 1.66, still = this.mode === 'idle', wide = w / h > 0.75 ? 1 : 0.75 * h / w; // frame the head, the feet or the whole athlete
+    const [dist, y, aim] = this.look === 'head' && still ? [1.25, top + 0.02, top - 0.03] : this.look === 'feet' && still ? [2.0, 0.75, 0.34] : this.look === 'kit' && still ? [3.9, 1.3, 0.95] : [4.6, 1.35, 0.95], k = 1 - Math.exp(-dt * 6);
+    this.eye.lerp(_e.set(0, y, dist * wide), k); this.aim.lerp(_e.set(0, aim, 0), k);
+    this.camera.position.set(Math.sin(a) * this.eye.z, this.eye.y, Math.cos(a) * this.eye.z); this.camera.lookAt(this.aim); this.rigL.rotation.y = a;
     if (this.runner) {
       const rn = this.runner;
       if (this.mode === 'run') { rn.phase += dt * 2.3; rn.pose('run', { v: 10, vmax: 10, lean: 0, dt }); }

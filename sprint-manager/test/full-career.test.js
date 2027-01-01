@@ -1,5 +1,5 @@
 // Plays complete 96-year careers headless and checks that the simulation stays realistic.
-// Run: node test/full-career.test.js
+// Run: node test/full-career.test.js        (add USA or NZL to play just that career, for example to run both at once)
 const assert = require('assert');
 const O = require('./load.js');
 
@@ -16,7 +16,7 @@ function career(country, seed, opts) {
 }
 
 const t0 = Date.now();
-for (const [c, seed, opts] of [['USA', 1, { autoManage: true }], ['NZL', 2, { autoEntries: true }]]) {
+for (const [c, seed, opts] of [['USA', 1, { autoManage: true }], ['NZL', 2, { autoEntries: true }]].filter((x) => !process.argv[2] || x[0] === process.argv[2])) {
   const { s, minSquad } = career(c, seed, opts);
   assert.strictEqual(s.history.games.length, 24, '24 Olympic Games');
   assert.strictEqual(s.history.games[0].year, 2028);

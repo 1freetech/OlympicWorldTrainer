@@ -1,0 +1,36 @@
+// Checks who wears what: custom kits everywhere but the Olympics, looks everywhere, and saves old and new.
+// Run: node test/wardrobe.test.js
+const assert = require('assert');
+const O = require('./load.js');
+const W = O.Wardrobe, S = O.Game.newGame({ country: 'JAM', seed: 5 });
+const [a, b] = S.squad.map((i) => S.athletes[i]);
+const wear = (x, type, relay) => W.dress(S, x.id, x.sex, type, relay, x.country).kit;
+
+assert(S.teamKit && !S.teamKit.on, 'a new career starts in national colours');
+for (const m of ['dl', 'olympics', 'nat']) assert.strictEqual(wear(a, m), null);
+
+S.teamKit = W.cleanKit(W.randomKit(S.teamKit), W.defaultKit(S)); S.teamKit.a = '#112233';
+const types = ['tour', 'natIndoor', 'worldIndoor', 'contIndoor', 'nat', 'worldRelays', 'dl', 'dlfinal', 'cont', 'nationalGames', 'olympics', 'worlds', 'ultimate', 'open'];
+for (const t of types) assert.strictEqual(!!wear(a, t), t !== 'olympics', 'team kit at ' + t);
+assert.strictEqual(wear(a, 'dl').colors[0], '#112233');
+
+a.kit = Object.assign({}, S.teamKit, { on: true, a: '#abcdef' });
+assert.strictEqual(wear(a, 'worlds').colors[0], '#abcdef', 'an own kit beats the team kit');
+assert.strictEqual(wear(b, 'worlds').colors[0], '#112233');
+assert.strictEqual(wear(a, 'worldRelays', true).colors[0], '#112233', 'relay teams match');
+assert.strictEqual(wear(a, 'olympics', true), null);
+const mate = { id: -1, sex: 'M', country: 'JAM' }, rival = { id: -2, sex: 'M', country: 'USA' };
+assert(wear(mate, 'worldRelays', true) && !wear(mate, 'dl') && !wear(rival, 'worldRelays', true), 'only your own relay team is dressed');
+
+a.look = W.cleanLook({ skin: 'l2', hair: 'hawk', hairC: '#C21F2E', beard: 0.95, m: { jaw: 9, nope: 1 }, shoe: 'red', extra: 1 });
+assert.deepStrictEqual(a.look, { skin: 'l2', hair: 'hawk', beard: 0.95, hairC: '#c21f2e', m: { jaw: 1 } }, 'odd values are dropped');
+assert.strictEqual(W.dress(S, a.id, a.sex, 'olympics', false, 'JAM').look, a.look, 'looks go to the Olympics too');
+
+const back = O.Game.deserialize(O.Game.serialize(S));
+assert.deepStrictEqual([back.teamKit, back.athletes[a.id].look, back.athletes[a.id].kit], [S.teamKit, a.look, a.kit], 'saved and loaded');
+const old = JSON.parse(O.Game.serialize(S)); delete old.teamKit; delete old.athletes[a.id].look; delete old.athletes[a.id].kit;
+assert.strictEqual(O.Game.deserialize(JSON.stringify(old)).teamKit.on, false, 'older saves load in national colours');
+const bad = JSON.parse(O.Game.serialize(S)); bad.teamKit = { on: 1, a: '"><script>', design: 99, text: 'far too long a name', cutM: 2 };
+const k = O.Game.deserialize(JSON.stringify(bad)).teamKit; assert(/^#[0-9a-f]{6}$/.test(k.a) && k.design !== 99 && k.text.length === 10 && k.cutM !== 2, 'broken kits are repaired');
+for (let i = 0; i < 300; i++) for (const s of ['M', 'W']) { const l = W.randomLook(s); assert.deepStrictEqual(W.cleanLook(l), W.cleanLook(W.cleanLook(l))); assert(W.cleanLook(l).hair && W.cleanKit(W.randomKit(S.teamKit), S.teamKit).on); }
+console.log('wardrobe ok:', types.length, 'meet types');

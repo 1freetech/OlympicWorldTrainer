@@ -1,6 +1,7 @@
 /* Olympic World: Sprint Program - the game screens, saving, and the bridge to the 3D venue. */
 import { Venue3D, detectQuality } from './scene3d.js';
 import { RacePlayer, ProfileViewer, loadAthletes } from './race3d.js';
+import { faceOf } from './human.js';
 
 const OSS = window.OSS;
 const G = OSS.Game, A = OSS.Athlete;
@@ -19,7 +20,7 @@ let tab = 'home';
 let busy = false;
 let watchQueue = null;
 let pv = null; // the 3D profile viewer
-const ui = { athlete: null, listEv: 'M100', meetOpen: {}, histOpen: null, resultOpen: null };
+const ui = { athlete: null, listEv: 'M100', meetOpen: {}, histOpen: null, resultOpen: null, locker: { id: null, part: 'kit', own: false, games: false } };
 
 // ---------- storage: IndexedDB with a localStorage fallback ----------
 const store = {
@@ -99,8 +100,10 @@ function sessionFor(m, roundName) {
 }
 function lookFor(m, roundName) {
   const host = m.type === 'olympics' && OSS.OLYMPIC_HOSTS[m.year] ? OSS.OLYMPIC_HOSTS[m.year].country : (m.country || S.country);
-  return { city: m.city || cname(m.country || S.country), session: sessionFor(m, roundName), flag: OSS.KIT[host] || OSS.KIT[S.country], subtitle: m.name };
+  return { city: m.city || cname(m.country || S.country), session: sessionFor(m, roundName), flag: OSS.KIT[host] || OSS.KIT[S.country], subtitle: m.name, weather: wetDay(m) ? 'rain' : 'dry' };
 }
+// Rain is scenery only: about one outdoor meet in six, always the same for the same meet.
+function wetDay(m) { let h = 2166136261; for (const c of (m.id || m.name || '') + m.year + (m.city || '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; return ((Math.imul(h, 2246822519) >>> 0) / 4294967296) < 0.17; }
 
 // ---------- 3D race playback ----------
 async function watch(meetStore, ev, roundName, heatIdx) {
@@ -149,8 +152,8 @@ async function watch(meetStore, ev, roundName, heatIdx) {
       return `<div class="${r.player ? 'me' : ''}"><span class="ln">${ln}</span><span class="ct">${flag(r.country)} ${esc(r.country)}</span><span>${esc(name)}</span><span>${tags}</span>${right || '<span></span>'}</div>`;
     }).join('');
   };
-  const look = lookFor({ type: meetStore.type, city: meetStore.city, name: meetStore.full || meetStore.name, year: meetStore.year, country: meetStore.type.startsWith('nat') ? S.country : null }, roundName);
-  await player.play(race, { title, round: roundLabel, look, indoor: meetStore.indoor });
+  const look = lookFor({ id: meetStore.id, type: meetStore.type, city: meetStore.city, name: meetStore.full || meetStore.name, year: meetStore.year, country: meetStore.type.startsWith('nat') ? S.country : null }, roundName);
+  await player.play(race, { title, round: roundLabel, look, indoor: meetStore.indoor, party: roundName === 'Final', dress: (i, team) => OSS.Wardrobe.dress(S, i.id, i.sex, meetStore.type, team, i.country) });
   if (!closed) {
     const big = $('#rh-big');
     const me = race.results.find((r) => r.player && r.place && r.place <= 3);
@@ -234,7 +237,7 @@ function runChunked(stop, max, label, showProgress) {
 // ---------- screens ----------
 function shell() {
   const c = OSS.COUNTRY[S.country];
-  const nav = [['home', 'Overview'], ['squad', 'Squad'], ['cal', 'Season'], ['results', 'Results'], ['lists', 'World lists'], ['prog', 'Programme'], ['lab', 'Science lab'], ['hist', 'Olympic history'], ['recs', 'Records'], ['set', 'Settings']];
+  const nav = [['home', 'Overview'], ['squad', 'Squad'], ['kit', 'Locker room'], ['cal', 'Season'], ['results', 'Results'], ['lists', 'World lists'], ['prog', 'Programme'], ['lab', 'Science lab'], ['hist', 'Olympic history'], ['recs', 'Records'], ['set', 'Settings']];
   return `<div class="top"><div class="brand">Olympic World <small>Sprint Program</small></div>
     <span class="chip">${c.flag} <b>${esc(c.name)}</b></span>
     <span class="chip">Week ${S.wk} · <b>${OSS.weekLabel(S.year, Math.min(52, S.wk))}, ${S.year}</b></span>
@@ -252,6 +255,7 @@ function shell() {
 function panel() {
   switch (tab) {
     case 'squad': return ui.athlete ? athleteView(S.athletes[ui.athlete]) : squadView();
+    case 'kit': return lockerView();
     case 'cal': return calView();
     case 'results': return resultsView();
     case 'lists': return listsView();
@@ -283,6 +287,74 @@ function homeView() {
 }
 function policyText(c) {
   return c.policy === 'trials' ? 'Selection: top three at ' + (c.nat.olyName || c.nat.name) + ' with a qualifying mark' : c.policy === 'champ' ? 'Selection: national champion with a qualifying mark, then best ranked' : 'Selection: best ranked athletes with a qualifying mark';
+}
+
+// ---------- locker room: looks, gear and the uniform for every meet but the Olympics ----------
+const WR = OSS.Wardrobe;
+function modelOf(a, type) { return Object.assign({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }, WR.dress(S, a.id, a.sex, type, false)); }
+const lockerAth = () => { const l = sq(); return l.find((a) => a.id === ui.locker.id) || l[0]; };
+function lockerView() {
+  const a = lockerAth(); if (!a) return '<h2>Locker room</h2><p class="muted">Sign an athlete first.</p>'; ui.locker.id = a.id;
+  return `<div class="row"><h2>Locker room</h2><span class="muted">Dress your athletes. At the Olympics everyone wears national colours.</span></div>
+    <div class="who" id="lk-who">${sq().map((x) => `<button class="sm ${x === a ? 'on' : ''}" data-who="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="locker"><div class="prof-3d"><canvas id="lk"></canvas><div class="row" style="justify-content:center;margin-top:8px"><button class="sm" id="lk-game"></button></div><div class="mute2" style="text-align:center;margin-top:6px">Drag to turn. Tap to run.</div></div>
+    <div><div class="parts">${[['kit', 'Uniform'], ['head', 'Face'], ['hair', 'Hair'], ['gear', 'Gear'], ['feet', 'Shoes']].map(([k, l]) => `<button data-part="${k}">${l}</button>`).join('')}</div><div id="lk-ctl"></div></div></div>`;
+}
+const pickRow = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, l]) => `<button class="sm ${cur === v ? 'on' : ''}" data-o="${k}" data-v="${esc(v)}" ${v === '' ? 'data-blank="1"' : ''}>${esc(l)}</button>`).join('')}</div>`;
+const dots = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, c, l]) => `<button class="dot ${cur === v ? 'on' : ''}" style="background:${c}" data-o="${k}" data-v="${v}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join('')}</div>`;
+const SWATCH = ['#ffffff', '#14161c', '#d01f2e', '#ff6a1f', '#ffd34d', '#c8ff1a', '#14a06a', '#19d3ff', '#1f6fe0', '#1b2f6e', '#6a3fc0', '#ff3f9a'];
+const colour = (k, label, cur, list) => `<div class="clr"><label>${label}<input type="color" data-c="${k}" value="${cur || '#ffffff'}"></label><div class="opts">${(list || SWATCH).map((c) => `<button class="dot sml ${cur === c ? 'on' : ''}" style="background:${c}" data-o="${k}" data-v="${c}" aria-label="${label} ${c}"></button>`).join('')}</div></div>`;
+function lockerControls(a) {
+  const u = ui.locker, l = a.look || {}, W = WR, h = (t) => `<h3>${t}</h3>`;
+  if (u.part === 'kit') {
+    const own = a.kit && a.kit.on, k = own ? a.kit : S.teamKit, cuts = (x) => W.CUT.filter((c) => c[2].includes(x)), g = a.sex === 'W' ? 'cutW' : 'cutM';
+    return `<div class="opts"><button class="sm ${own ? '' : 'on'}" data-scope="team">Whole team</button><button class="sm ${own ? 'on' : ''}" data-scope="own">Only ${esc(a.name.split(' ')[0])}</button></div>
+      <p class="mute2">${own ? `${esc(a.name)} races in this kit. Relay teams still match.` : S.teamKit.on ? 'Everyone on your squad races in this kit, relays included.' : 'Your squad is in national colours. Change anything here to start a team kit.'}</p>
+      ${h('Ready-made')}<div class="opts">${W.PRESETS.map((p, i) => `<button class="sm pre" data-pre="${i}"><i style="background:linear-gradient(135deg,${p[1]} 45%,${p[2]} 45% 80%,${p[3]} 80%)"></i>${p[0]}</button>`).join('')}</div>
+      ${h('Pattern')}${pickRow('k.design', W.DESIGN, k.design)}
+      ${h('Colours')}${colour('k.a', 'Main', k.a)}${colour('k.b', 'Second', k.b)}${colour('k.c', 'Trim', k.c)}
+      ${h(a.sex === 'W' ? "Women's cut" : "Men's cut")}${pickRow('k.' + g, cuts(a.sex), k[g])}
+      ${h('Chest')}<div class="row"><input type="text" id="lk-text" maxlength="10" placeholder="Team name" value="${esc(k.text)}" aria-label="Team name on the chest"></div>${pickRow('k.emblem', W.EMBLEM, k.emblem)}
+      ${h('Name bib')}${colour('k.bib', 'Bib', k.bib, ['#fbfbf8', '#14161c', '#ffd34d', '#c8ff1a', '#ff6a1f', '#19d3ff'])}
+      <div class="row" style="margin-top:14px"><button class="sm" id="lk-rnd">Surprise me</button>${own || S.teamKit.on ? '<button class="sm" id="lk-nat">Back to national kit</button>' : ''}</div>`;
+  }
+  const foot = `<div class="row" style="margin-top:14px">${u.part === 'head' || u.part === 'hair' ? '<button class="sm" id="lk-rnd">Surprise me</button>' : ''}${a.look ? '<button class="sm" id="lk-orig">Reset this look</button>' : ''}</div>`;
+  if (u.part === 'head') { const f = faceOf(modelOf(a)); return `${h('Skin')}${dots('skin', W.SKIN.map((s) => [s[0], s[4], s[1]]), l.skin, 'Original')}${h('Face shape')}${pickRow('face', W.FACE, l.face, 'Original')}${h('Eyes')}${dots('eye', W.EYES.map((e) => [e[0], e[2], e[1]]), l.eye, 'Original')}${a.sex === 'M' ? h('Beard') + pickRow('beard', W.BEARD, l.beard, 'Original') : ''}${h('Features')}<div class="sliders">${W.SLIDE.map(([k, n]) => `<label>${n}<input type="range" min="-100" max="100" step="5" data-m="${k}" value="${Math.round(f[k] * 100)}"></label>`).join('')}</div>${foot}`; }
+  if (u.part === 'hair') return `${h('Style')}${pickRow('hair', W.HAIR, l.hair, 'Original')}${h('Colour')}${dots('hairC', W.HAIRC.map((c) => [c, c, 'Hair colour ' + c]), l.hairC, 'Original')}<label class="clr one">Any colour<input type="color" data-c="hairC" value="${l.hairC || '#1a120c'}"></label>${foot}`;
+  if (u.part === 'gear') return `${h('Headband')}${pickRow('band', [[false, 'Off'], [true, 'On']], !!l.band)}${l.band ? colour('bandC', 'Headband', l.bandC || '#f4f4f4') : ''}${h('Sunglasses')}${pickRow('shades', W.SHADES, l.shades || '')}
+    ${h('Arm sleeve')}${pickRow('sleeve', W.SIDES, l.sleeve || '')}${l.sleeve ? colour('sleeveC', 'Sleeve', l.sleeveC || '#14161c') : ''}${h('Wristbands')}${pickRow('wrist', W.SIDES, l.wrist || '')}${l.wrist ? colour('wristC', 'Wristband', l.wristC || '#f4f4f4') : ''}
+    ${h('Tattoo')}${pickRow('ink', W.INK, l.ink || 0)}${l.ink ? pickRow('inkSide', W.SIDES.slice(1), l.inkSide || 'B') : ''}${foot}`;
+  return `${h('Spikes')}${colour('shoe', 'Upper', l.shoe)}${colour('shoe2', 'Details', l.shoe2 || '#ffffff')}${h('Socks')}${pickRow('socks', W.SOCKS, l.socks || 0)}${colour('sockC', 'Socks', l.sockC)}${foot}`;
+}
+function bindLocker() {
+  const cv = $('#lk'), a = lockerAth(); if (!cv || !a) return;
+  try { pv = new ProfileViewer(cv); } catch (e) { cv.replaceWith(document.createTextNode('3D view unavailable in this browser.')); }
+  const u = ui.locker, box = $('#lk-ctl'); let pending = 0;
+  const show = () => { clearTimeout(pending); pending = setTimeout(() => { if (pv) { pv.look = { head: 'head', hair: 'head', feet: 'feet', kit: 'kit' }[u.part] || 'body'; pv.show(modelOf(a, u.games ? 'olympics' : 'dl')).catch((e) => console.error(e)); } }, 30); };
+  const draw = () => {
+    box.innerHTML = lockerControls(a); document.querySelectorAll('[data-part]').forEach((b) => b.classList.toggle('on', b.dataset.part === u.part)); $('#lk-game').textContent = u.games ? 'Showing: Olympic kit' : 'Showing: every other meet';
+    const kit = () => (a.kit && a.kit.on ? a.kit : S.teamKit);
+    const set = (k, v, keep) => {
+      if (k.startsWith('k.')) { const t = kit(); t[k.slice(2)] = v; t.on = true; u.games = false; }
+      else { const l = Object.assign({}, a.look); if (v === undefined) delete l[k]; else l[k] = v; a.look = WR.cleanLook(l); if (!Object.keys(a.look).length) delete a.look; }
+      save(); show(); if (!keep) draw();
+    };
+    const typed = (k, v) => (v === 'true' ? true : v === 'false' ? false : ['k.design', 'k.cutM', 'k.cutW', 'beard', 'socks', 'ink'].includes(k) ? +v : v);
+    box.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => set(b.dataset.o, b.dataset.v === '' && !b.dataset.blank ? undefined : typed(b.dataset.o, b.dataset.v)));
+    box.querySelectorAll('[data-c]').forEach((i) => { i.oninput = () => set(i.dataset.c, i.value, true); i.onchange = () => set(i.dataset.c, i.value); });
+    box.querySelectorAll('[data-m]').forEach((i) => i.oninput = () => set('m', Object.assign({}, a.look && a.look.m, { [i.dataset.m]: +i.value / 100 }), true));
+    box.querySelectorAll('[data-pre]').forEach((b) => b.onclick = () => { const p = WR.PRESETS[+b.dataset.pre]; Object.assign(kit(), { on: true, a: p[1], b: p[2], c: p[3], design: p[4] }); u.games = false; save(); show(); draw(); });
+    box.querySelectorAll('[data-scope]').forEach((b) => b.onclick = () => { if (b.dataset.scope === 'own') a.kit = Object.assign({}, a.kit || S.teamKit, { on: true }); else if (a.kit) a.kit.on = false; save(); show(); draw(); });
+    const tx = $('#lk-text'); if (tx) tx.oninput = () => set('k.text', tx.value, true);
+    const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { f(); save(); show(); draw(); }; };
+    on('lk-nat', () => { if (a.kit && a.kit.on) a.kit.on = false; else S.teamKit.on = false; });
+    on('lk-orig', () => { delete a.look; });
+    on('lk-rnd', () => { if (u.part === 'kit') { Object.assign(kit(), WR.randomKit(kit())); u.games = false; } else a.look = WR.cleanLook(Object.assign({}, a.look, u.part === 'hair' ? (({ hair, hairC }) => ({ hair, hairC }))(WR.randomLook(a.sex)) : (({ hair, hairC, ...r }) => r)(WR.randomLook(a.sex)))); });
+  };
+  document.querySelectorAll('[data-part]').forEach((b) => b.onclick = () => { u.part = b.dataset.part; if (pv) pv.mode = 'idle'; show(); draw(); });
+  document.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => { u.id = +b.dataset.who; render(); });
+  $('#lk-game').onclick = () => { u.games = !u.games; show(); draw(); };
+  show(); draw();
 }
 
 function squadView() {
@@ -325,9 +397,9 @@ function athleteView(a) {
   const progs = OSS.Lab.onPrograms(a);
   const rep = OSS.World.reputation(a, ev, S.year);
   const worldRank = OSS.World.list(S, ev).findIndex((x) => x.a === a) + 1;
-  return `<div class="row"><button class="sm" id="back">Back to squad</button><span class="spacer"></span>${a.player ? `<button class="sm" id="camp" ${S.prog.staff.facilities < 2 || a.camp ? 'disabled' : ''}>Altitude camp (${money(OSS.Lab.mods(S).campCost)})</button> <button class="sm red" id="rel">Release</button>` : ''}</div>
+  return `<div class="row"><button class="sm" id="back">Back to squad</button><span class="spacer"></span>${a.player ? `<button class="sm pri" data-locker="${a.id}">Customize</button> <button class="sm" id="camp" ${S.prog.staff.facilities < 2 || a.camp ? 'disabled' : ''}>Altitude camp (${money(OSS.Lab.mods(S).campCost)})</button> <button class="sm red" id="rel">Release</button>` : ''}</div>
    <div class="prof">
-     <div class="prof-3d"><canvas id="pv"></canvas><div class="mute2" style="text-align:center">Tap the model to see the set position, running and a celebration</div></div>
+     <div class="prof-3d"><canvas id="pv"></canvas><div class="mute2" style="text-align:center">Drag to turn. Tap to see running, the set position and a celebration</div></div>
      <div>
        <h2>${flag(a.country)} ${esc(a.name)}</h2>
        <p class="muted">${esc(OSS.ARCH[a.arch].name)} · ${esc(cname(a.country))}${banned ? ` · <span class="tag wr">Banned until ${a.ban.until === 9999 ? 'life' : a.ban.until}</span>` : ''}${a.injury ? ` · <span class="tag inj">${esc(a.injury.name)}, ${Math.ceil(a.injury.weeks)} weeks</span>` : ''}</p>
@@ -559,7 +631,9 @@ function render() {
   if (pv) { pv.dispose(); try { pv.renderer.forceContextLoss(); } catch (e) {} pv = null; }
   app.innerHTML = shell();
   const pvc = $('#pv');
-  if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }).catch((e) => console.error(e)); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
+  if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show(modelOf(a, a.player ? 'dl' : 'olympics')).catch((e) => console.error(e)); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
+  if (tab === 'kit') bindLocker();
+  app.querySelectorAll('[data-locker]').forEach((b) => b.onclick = () => { ui.locker.id = +b.dataset.locker; tab = 'kit'; render.resetScroll = true; render(); });
   const p = $('#panel'); if (p && !render.resetScroll) p.scrollTop = scroll; render.resetScroll = false;
   $('#b-week').onclick = () => step('week');
   $('#b-race').onclick = () => step('race');
