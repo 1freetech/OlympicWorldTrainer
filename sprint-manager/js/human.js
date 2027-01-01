@@ -333,7 +333,7 @@ function buildBody(L, info) {
   add('x_blink', mix(0.14, 0.24, r(60)) * (L.face.asian ? 0.4 : 1)); // rest the upper lids on the iris; the neutral mesh stares
   add(r(40) < 0.5 ? 'headSquare' : 'headOval', r(41) * 0.5);
   const bmi = info.massKg && info.heightCm ? info.massKg / Math.pow(info.heightCm / 100, 2) : L.sex === 'W' ? 20.5 : 23;
-  const ws = clamp(Math.sqrt(bmi / (L.sex === 'W' ? 20.5 : 23)), 0.94, 1.07);
+  const ws = clamp(Math.sqrt(bmi / (L.sex === 'W' ? 20.5 : 23)), 0.87, 1.17);
   for (let i = 0; i < n; i++) { const o = i * 3; if (P[o + 1] < 0.56) { const k = mix(ws, 1, smooth((P[o + 1] - 0.46) / 0.1)); P[o] *= k; P[o + 2] *= k; } }
   const fit = (name) => {
     const ref = d[name + '_ref'], w = d[name + '_w'], off = d[name + '_off'], m = ref.length / 3, out = new Float32Array(m * 3), sc = [1, 1, 1];

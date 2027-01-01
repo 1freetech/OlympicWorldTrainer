@@ -292,13 +292,16 @@ function policyText(c) {
 // ---------- locker room: looks, gear and the uniform for every meet but the Olympics ----------
 const WR = OSS.Wardrobe;
 function modelOf(a, type) { return Object.assign({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }, WR.dress(S, a.id, a.sex, type, false)); }
+const units = () => S.units || (/^en-(US|LR)|^my/i.test(navigator.language || '') ? 'imperial' : 'metric'); // until the player picks, follow the browser's region
+const tall = (a) => WR.fmtHeight(a.heightCm, units()), heavy = (a) => WR.fmtWeight(a.massKg, units());
+const unitRow = () => `<div class="opts">${[['metric', 'Metric (cm, kg)'], ['imperial', 'Imperial (ft, lb)']].map(([v, l]) => `<button class="sm ${units() === v ? 'on' : ''}" data-units="${v}">${l}</button>`).join('')}</div>`;
 const lockerAth = () => { const l = sq(); return l.find((a) => a.id === ui.locker.id) || l[0]; };
 function lockerView() {
   const a = lockerAth(); if (!a) return '<h2>Locker room</h2><p class="muted">Sign an athlete first.</p>'; ui.locker.id = a.id;
   return `<div class="row"><h2>Locker room</h2><span class="muted">Dress your athletes. At the Olympics everyone wears national colours.</span></div>
     <div class="who" id="lk-who">${sq().map((x) => `<button class="sm ${x === a ? 'on' : ''}" data-who="${x.id}">${esc(x.name)}</button>`).join('')}</div>
     <div class="locker"><div class="prof-3d"><canvas id="lk"></canvas><div class="row" style="justify-content:center;margin-top:8px"><button class="sm" id="lk-game"></button></div><div class="mute2" style="text-align:center;margin-top:6px">Drag to turn. Tap to run.</div></div>
-    <div><div class="parts">${[['kit', 'Uniform'], ['head', 'Face'], ['hair', 'Hair'], ['gear', 'Gear'], ['feet', 'Shoes']].map(([k, l]) => `<button data-part="${k}">${l}</button>`).join('')}</div><div id="lk-ctl"></div></div></div>`;
+    <div><div class="parts">${[['kit', 'Uniform'], ['body', 'Body'], ['head', 'Face'], ['hair', 'Hair'], ['gear', 'Gear'], ['feet', 'Shoes']].map(([k, l]) => `<button data-part="${k}">${l}</button>`).join('')}</div><div id="lk-ctl"></div></div></div>`;
 }
 const pickRow = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, l]) => `<button class="sm ${cur === v ? 'on' : ''}" data-o="${k}" data-v="${esc(v)}" ${v === '' ? 'data-blank="1"' : ''}>${esc(l)}</button>`).join('')}</div>`;
 const dots = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, c, l]) => `<button class="dot ${cur === v ? 'on' : ''}" style="background:${c}" data-o="${k}" data-v="${v}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join('')}</div>`;
@@ -319,6 +322,13 @@ function lockerControls(a) {
       <div class="row" style="margin-top:14px"><button class="sm" id="lk-rnd">Surprise me</button>${own || S.teamKit.on ? '<button class="sm" id="lk-nat">Back to national kit</button>' : ''}</div>`;
   }
   const foot = `<div class="row" style="margin-top:14px">${u.part === 'head' || u.part === 'hair' ? '<button class="sm" id="lk-rnd">Surprise me</button>' : ''}${a.look ? '<button class="sm" id="lk-orig">Reset this look</button>' : ''}</div>`;
+  if (u.part === 'body') {
+    const imp = units() === 'imperial', H = WR.HEIGHT[a.sex], R = WR.weightRange(a.sex, a.heightCm), other = imp ? 'metric' : 'imperial', cv = imp ? [WR.toInches, WR.toPounds] : [Math.round, Math.round];
+    const inside = (r, per) => (imp ? [Math.ceil(r[0] / per), Math.floor(r[1] / per)] : r);
+    const line = (k, label, val, alt, now, [lo, hi]) => `<div class="size"><div class="row"><h3>${label}</h3><span class="spacer"></span><span class="big" id="sz-${k}">${val}</span></div><div class="row step"><button data-step="${k}|-1" aria-label="${label} down">−</button><input type="range" data-size="${k}" min="${lo}" max="${hi}" step="1" value="${now}" aria-label="${label}"><button data-step="${k}|1" aria-label="${label} up">+</button></div><div class="mute2" id="sz-${k}2">${alt}</div></div>`;
+    return `${h('Units')}${unitRow()}${line('h', 'Height', tall(a), WR.fmtHeight(a.heightCm, other), cv[0](a.heightCm), inside(H, 2.54))}${line('w', 'Weight', heavy(a), WR.fmtWeight(a.massKg, other), cv[1](a.massKg), inside(R, 0.45359237))}
+      <p class="mute2">Changes how ${esc(a.name.split(' ')[0])} looks, not how fast they run. The weight range follows height.</p>${a.body0 ? '<button class="sm" id="lk-body0">Back to original size</button>' : ''}`;
+  }
   if (u.part === 'head') { const f = faceOf(modelOf(a)); return `${h('Skin')}${dots('skin', W.SKIN.map((s) => [s[0], s[4], s[1]]), l.skin, 'Original')}${h('Face shape')}${pickRow('face', W.FACE, l.face, 'Original')}${h('Eyes')}${dots('eye', W.EYES.map((e) => [e[0], e[2], e[1]]), l.eye, 'Original')}${a.sex === 'M' ? h('Beard') + pickRow('beard', W.BEARD, l.beard, 'Original') : ''}${h('Features')}<div class="sliders">${W.SLIDE.map(([k, n]) => `<label>${n}<input type="range" min="-100" max="100" step="5" data-m="${k}" value="${Math.round(f[k] * 100)}"></label>`).join('')}</div>${foot}`; }
   if (u.part === 'hair') return `${h('Style')}${pickRow('hair', W.HAIR, l.hair, 'Original')}${h('Colour')}${dots('hairC', W.HAIRC.map((c) => [c, c, 'Hair colour ' + c]), l.hairC, 'Original')}<label class="clr one">Any colour<input type="color" data-c="hairC" value="${l.hairC || '#1a120c'}"></label>${foot}`;
   if (u.part === 'gear') return `${h('Headband')}${pickRow('band', [[false, 'Off'], [true, 'On']], !!l.band)}${l.band ? colour('bandC', 'Headband', l.bandC || '#f4f4f4') : ''}${h('Sunglasses')}${pickRow('shades', W.SHADES, l.shades || '')}
@@ -345,9 +355,16 @@ function bindLocker() {
     box.querySelectorAll('[data-m]').forEach((i) => i.oninput = () => set('m', Object.assign({}, a.look && a.look.m, { [i.dataset.m]: +i.value / 100 }), true));
     box.querySelectorAll('[data-pre]').forEach((b) => b.onclick = () => { const p = WR.PRESETS[+b.dataset.pre]; Object.assign(kit(), { on: true, a: p[1], b: p[2], c: p[3], design: p[4] }); u.games = false; save(); show(); draw(); });
     box.querySelectorAll('[data-scope]').forEach((b) => b.onclick = () => { if (b.dataset.scope === 'own') a.kit = Object.assign({}, a.kit || S.teamKit, { on: true }); else if (a.kit) a.kit.on = false; save(); show(); draw(); });
+    // height and weight: dragging updates the numbers and model; letting go redraws the limits
+    const size = (k, v) => { const imp = units() === 'imperial'; if (k === 'h') WR.setBody(a, imp ? WR.fromInches(v) : v); else WR.setBody(a, undefined, imp ? WR.fromPounds(v) : v); save(); show(); };
+    const read = () => { const o = units() === 'imperial' ? 'metric' : 'imperial'; $('#sz-h').textContent = tall(a); $('#sz-w').textContent = heavy(a); $('#sz-h2').textContent = WR.fmtHeight(a.heightCm, o); $('#sz-w2').textContent = WR.fmtWeight(a.massKg, o); };
+    box.querySelectorAll('[data-size]').forEach((i) => { i.oninput = () => { size(i.dataset.size, +i.value); read(); }; i.onchange = draw; });
+    box.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => { const [k, d] = b.dataset.step.split('|'), i = box.querySelector(`[data-size="${k}"]`); size(k, Math.min(+i.max, Math.max(+i.min, +i.value + +d))); draw(); const n = box.querySelector(`[data-step="${k}|${d}"]`); if (n) n.focus(); });
+    box.querySelectorAll('[data-units]').forEach((b) => b.onclick = () => { S.units = b.dataset.units; save(); draw(); });
     const tx = $('#lk-text'); if (tx) tx.oninput = () => set('k.text', tx.value, true);
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { f(); save(); show(); draw(); }; };
     on('lk-nat', () => { if (a.kit && a.kit.on) a.kit.on = false; else S.teamKit.on = false; });
+    on('lk-body0', () => WR.resetBody(a));
     on('lk-orig', () => { delete a.look; });
     on('lk-rnd', () => { if (u.part === 'kit') { Object.assign(kit(), WR.randomKit(kit())); u.games = false; } else a.look = WR.cleanLook(Object.assign({}, a.look, u.part === 'hair' ? (({ hair, hairC }) => ({ hair, hairC }))(WR.randomLook(a.sex)) : (({ hair, hairC, ...r }) => r)(WR.randomLook(a.sex)))); });
   };
@@ -370,7 +387,7 @@ function athCard(a) {
   const now = curTime(a, ev), peak = peakTime(a, ev), band = potBand(a);
   const ra = acwr(a);
   return `<div class="card ${a.injury ? '' : ''}"><div class="row"><h3><a href="#" data-ath="${a.id}">${esc(a.name)}</a></h3><span class="spacer"></span><span class="tag">${A.age(a, S.year)}</span></div>
-   <div class="mute2">${esc(OSS.ARCH[a.arch].name)} · ${a.heightCm} cm · ${esc(a.trait)} · ${a.events.map((e) => esc(OSS.EVENTS[e].name)).join(', ')}</div>
+   <div class="mute2">${esc(OSS.ARCH[a.arch].name)} · ${tall(a)} · ${esc(a.trait)} · ${a.events.map((e) => esc(OSS.EVENTS[e].name)).join(', ')}</div>
    <div class="kv" style="margin:8px 0"><span>${esc(OSS.EVENTS[ev].name)} today</span><span><b>${fmt(now)}</b> <span class="mute2">PB ${a.pb[ev] ? fmt(a.pb[ev].t) : '–'}</span></span>
    <span>Ceiling</span><span>${fmt(peak - band * peak * OSS.EVENTS[ev].pct)} to ${fmt(peak + band * peak * OSS.EVENTS[ev].pct)}</span>
    <span>Sharpness</span><span><div class="bar f"><i style="width:${Math.round(a.sharp * 100)}%"></i></div></span>
@@ -405,7 +422,7 @@ function athleteView(a) {
        <p class="muted">${esc(OSS.ARCH[a.arch].name)} · ${esc(cname(a.country))}${banned ? ` · <span class="tag wr">Banned until ${a.ban.until === 9999 ? 'life' : a.ban.until}</span>` : ''}${a.injury ? ` · <span class="tag inj">${esc(a.injury.name)}, ${Math.ceil(a.injury.weeks)} weeks</span>` : ''}</p>
        <div class="row" style="margin:6px 0 10px">${traits.map((t) => `<span class="chip" title="${esc(OSS.TRAITS[t] || '')}">${esc(t)}</span>`).join('')}</div>
        <div class="stats">
-         <div><b>${A.age(a, S.year)}</b><span>Age</span></div><div><b>${a.heightCm} cm</b><span>Height</span></div><div><b>${a.massKg} kg</b><span>Weight (BMI ${bmi.toFixed(1)})</span></div>
+         <div><b>${A.age(a, S.year)}</b><span>Age</span></div><div><b>${tall(a)}</b><span>Height</span></div><div><b>${heavy(a)}</b><span>Weight (BMI ${bmi.toFixed(1)})</span></div>
          <div><b>${a.pb[ev] ? fmt(a.pb[ev].t) : '–'}</b><span>${esc(OSS.EVENTS[ev].name)} PB</span></div><div><b>${worldRank ? '#' + worldRank : '–'}</b><span>World list ${S.year}</span></div><div><b>${money(OSS.Lab.sponsorValue(S, a))}</b><span>Sponsor value a year</span></div>
        </div>
        <div class="kv" style="margin-top:10px"><span>Born</span><span>${esc(dob)} in ${esc(a.hometown || cname(a.country))}</span><span>Peak age</span><span>about ${Math.round(a.peakAge)}</span>${a.arch === 'hurdler' || a.arch === 'lhurdler' ? `<span>Lead leg</span><span>${esc(a.leadLeg)}</span>` : ''}<span>With you since</span><span>${a.signed || S.year}</span>
@@ -604,6 +621,7 @@ function recsView() {
 function setView() {
   const q = S.quality || detectQuality().level;
   return `<h2>Settings</h2><div class="grid" style="margin-top:12px"><div class="card"><h3>Graphics</h3><p class="mute2">Ultra and High add ambient occlusion, motion blur, film focus and up to 40,000 spectators, and want a real graphics card. Use Medium or Low on phones. The picture sharpens or softens by itself to keep the race smooth.</p><div class="row">${['ultra', 'high', 'medium', 'low'].map((l) => `<button class="sm ${q === l ? 'pri' : ''}" data-q="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div></div>
+   <div class="card"><h3>Units</h3><p class="mute2">How height and weight are shown.</p>${unitRow()}</div>
    <div class="card"><h3>Assistant</h3><label class="sel"><label><input type="checkbox" id="autoent2" ${S.autoEntries ? 'checked' : ''}> Enter meets for me</label></label><br><label class="sel" style="margin-top:6px"><label><input type="checkbox" id="autoprog" ${S.autoProgramme ? 'checked' : ''}> Run staff and signings for me</label></label></div>
    <div class="card"><h3>Save</h3><p class="mute2">The game saves in this browser after every week. Copy a save code to move a career to another browser.</p><div class="row"><button class="sm" id="save-now">Save now</button><button class="sm" id="copy-save">Copy save code</button><button class="sm" id="load-code">Load a save code</button></div></div>
    <div class="card"><h3>New career</h3><p class="mute2">This replaces the saved career in this browser.</p><button class="sm red" id="newgame">Start a new career</button></div></div>
@@ -632,6 +650,7 @@ function render() {
   app.innerHTML = shell();
   const pvc = $('#pv');
   if (pvc && ui.athlete && S.athletes[ui.athlete]) { try { const a = S.athletes[ui.athlete]; pv = new ProfileViewer(pvc); pv.show(modelOf(a, a.player ? 'dl' : 'olympics')).catch((e) => console.error(e)); } catch (e) { pvc.replaceWith(document.createTextNode('3D view unavailable in this browser.')); } }
+  if (tab === 'set') app.querySelectorAll('[data-units]').forEach((b) => b.onclick = () => { S.units = b.dataset.units; save(); render(); });
   if (tab === 'kit') bindLocker();
   app.querySelectorAll('[data-locker]').forEach((b) => b.onclick = () => { ui.locker.id = +b.dataset.locker; tab = 'kit'; render.resetScroll = true; render(); });
   const p = $('#panel'); if (p && !render.resetScroll) p.scrollTop = scroll; render.resetScroll = false;

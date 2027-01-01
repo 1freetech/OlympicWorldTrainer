@@ -21,6 +21,19 @@
     EMBLEM: [['', 'None'], ['bolt', 'Bolt'], ['star', 'Star'], ['crown', 'Crown'], ['flame', 'Flame'], ['wings', 'Wings'], ['shield', 'Shield']],
     PRESETS: [['Midnight', '#0d1526', '#0d1526', '#19d3ff', 10], ['Inferno', '#e8231a', '#1a0d0c', '#ffb01f', 4], ['Volt', '#c8ff1a', '#14161c', '#14161c', 5], ['Glacier', '#eef4f8', '#1f6fe0', '#14161c', 2], ['Royal', '#4a1f9c', '#1b0d3c', '#ffd34d', 8], ['Jungle', '#2f5a34', '#14241a', '#c9b27a', 7], ['Sunset', '#ff6a3d', '#8a1f6a', '#ffe0a8', 4], ['Classic', '#ffffff', '#14161c', '#d01f2e', 3]],
   };
+  // Body size. Stored in cm and kg; shown in either system. Weight limits follow height, so every body stays a plausible athlete.
+  const LB = 0.45359237, IN = 2.54, one = (x) => Math.round(x * 10) / 10, mid = (x, a, b) => Math.min(b, Math.max(a, x));
+  W.HEIGHT = { M: [155, 213], W: [145, 200] };
+  W.weightRange = (sex, cm) => { const k = (cm / 100) * (cm / 100); return [Math.ceil((sex === 'W' ? 17 : 18) * k), Math.floor((sex === 'W' ? 28 : 31) * k)]; };
+  W.setBody = (a, cm, kg) => {
+    if (!a.body0) a.body0 = [a.heightCm, a.massKg];
+    const r = W.HEIGHT[a.sex] || W.HEIGHT.M; a.heightCm = one(mid(Number.isFinite(cm) ? cm : a.heightCm, r[0], r[1])); const w = W.weightRange(a.sex, a.heightCm); a.massKg = one(mid(Number.isFinite(kg) ? kg : a.massKg, w[0], w[1]));
+  };
+  W.resetBody = (a) => { if (a.body0) { [a.heightCm, a.massKg] = a.body0; delete a.body0; } };
+  W.toInches = (cm) => Math.round(cm / IN); W.fromInches = (i) => i * IN; W.toPounds = (kg) => Math.round(kg / LB); W.fromPounds = (l) => l * LB;
+  W.fmtHeight = (cm, units) => { if (units !== 'imperial') return Math.round(cm) + ' cm'; const i = W.toInches(cm); return Math.floor(i / 12) + ' ft ' + (i % 12) + ' in'; };
+  W.fmtWeight = (kg, units) => (units === 'imperial' ? W.toPounds(kg) + ' lb' : Math.round(kg) + ' kg');
+
   const has = (list, v) => list.some((x) => x[0] === v);
   const hex = (v, d) => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : d);
 
@@ -41,7 +54,7 @@
     if (l.m && typeof l.m === 'object') { const m = {}; for (const [k] of W.SLIDE) if (Number.isFinite(l.m[k])) m[k] = Math.max(-1, Math.min(1, l.m[k])); if (Object.keys(m).length) o.m = m; }
     return o;
   };
-  W.init = (S) => { S.teamKit = W.cleanKit(S.teamKit, W.defaultKit(S)); for (const id in S.athletes) { const a = S.athletes[id]; if (a.look) a.look = W.cleanLook(a.look); if (a.kit) a.kit = W.cleanKit(a.kit, S.teamKit); } };
+  W.init = (S) => { if (S.units !== 'imperial' && S.units !== 'metric') S.units = null; S.teamKit = W.cleanKit(S.teamKit, W.defaultKit(S)); for (const id in S.athletes) { const a = S.athletes[id]; if (a.look) a.look = W.cleanLook(a.look); if (a.body0) { if (!Array.isArray(a.body0) || !a.body0.every(Number.isFinite)) delete a.body0; W.setBody(a, +a.heightCm, +a.massKg); } if (a.kit) a.kit = W.cleanKit(a.kit, S.teamKit); } };
 
   // The Olympics are raced in national colours. Everywhere else an athlete wears their own kit, then the team kit, then the national one.
   W.kitFor = (S, a, type, relay) => {
@@ -52,7 +65,8 @@
   // Everything the 3D model needs to dress an athlete for a meet.
   W.dress = (S, id, sex, type, relay, country) => {
     const a = S.athletes[id], mine = a && a.player; if (!mine && !(relay && country === S.country)) return {}; // relay teams match, whoever runs
-    return { look: (mine && a.look) || null, kit: W.kitFor(S, mine ? a : { sex }, type, relay) };
+    const o = { look: (mine && a.look) || null, kit: W.kitFor(S, mine ? a : { sex }, type, relay) };
+    if (mine && a.body0) { o.heightCm = a.heightCm; o.massKg = a.massKg; } return o;
   };
 
   const pick = (l) => l[Math.floor(Math.random() * l.length)];

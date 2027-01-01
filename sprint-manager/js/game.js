@@ -31,7 +31,7 @@
       athletes: {}, squad: [], entries: {}, withdrawn: {}, results: {}, resultsOrder: [], news: [], dlPoints: {},
       champions: { worlds: {}, dl: {}, indoor: {} }, natResults: {}, worldRelays: {}, cohesion: {},
       history: { games: [], worlds: [], indoor: [] }, legends: [], prospects: [], seasons: [], over: false,
-      lastRace: {}, autoManage: !!opts.autoManage, autoEntries: opts.autoEntries !== false, autoProgramme: !!opts.autoProgramme, quality: opts.quality || null,
+      lastRace: {}, autoManage: !!opts.autoManage, autoEntries: opts.autoEntries !== false, autoProgramme: !!opts.autoProgramme, quality: opts.quality || null, units: null,
     };
     state.science = opts.science !== false;
     OSS.Records.init(state);

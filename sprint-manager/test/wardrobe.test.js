@@ -26,8 +26,16 @@ a.look = W.cleanLook({ skin: 'l2', hair: 'hawk', hairC: '#C21F2E', beard: 0.95, 
 assert.deepStrictEqual(a.look, { skin: 'l2', hair: 'hawk', beard: 0.95, hairC: '#c21f2e', m: { jaw: 1 } }, 'odd values are dropped');
 assert.strictEqual(W.dress(S, a.id, a.sex, 'olympics', false, 'JAM').look, a.look, 'looks go to the Olympics too');
 
+// height and weight, in both systems
+const h0 = b.heightCm, m0 = b.massKg;
+for (let i = 58; i <= 83; i++) { W.setBody(a, W.fromInches(i)); if (W.fromInches(i) >= W.HEIGHT[a.sex][0]) assert.strictEqual(W.toInches(a.heightCm), i, 'inches survive saving'); }
+W.setBody(b, 1000, 1); assert.deepStrictEqual([b.heightCm, b.massKg], [W.HEIGHT[b.sex][1], W.weightRange(b.sex, b.heightCm)[0]], 'limits hold');
+W.resetBody(b); assert.deepStrictEqual([b.heightCm, b.massKg, b.body0], [h0, m0, undefined]);
+W.setBody(a, W.fromInches(72), W.fromPounds(180)); assert.strictEqual(W.fmtHeight(a.heightCm, 'imperial') + W.fmtWeight(a.massKg, 'imperial'), '6 ft 0 in180 lb'); assert.strictEqual(W.fmtHeight(a.heightCm, 'metric') + W.fmtWeight(a.massKg, 'metric'), '183 cm82 kg');
+assert.strictEqual(W.fmtHeight(182.6, 'imperial'), '6 ft 0 in', 'never 5 ft 12 in'); assert.strictEqual(W.dress(S, a.id, a.sex, 'olympics', false, 'JAM').massKg, a.massKg, 'the new body races everywhere');
+
 const back = O.Game.deserialize(O.Game.serialize(S));
-assert.deepStrictEqual([back.teamKit, back.athletes[a.id].look, back.athletes[a.id].kit], [S.teamKit, a.look, a.kit], 'saved and loaded');
+assert.deepStrictEqual([back.teamKit, back.athletes[a.id].look, back.athletes[a.id].kit, back.athletes[a.id].heightCm, back.athletes[a.id].massKg], [S.teamKit, a.look, a.kit, a.heightCm, a.massKg], 'saved and loaded');
 const old = JSON.parse(O.Game.serialize(S)); delete old.teamKit; delete old.athletes[a.id].look; delete old.athletes[a.id].kit;
 assert.strictEqual(O.Game.deserialize(JSON.stringify(old)).teamKit.on, false, 'older saves load in national colours');
 const bad = JSON.parse(O.Game.serialize(S)); bad.teamKit = { on: 1, a: '"><script>', design: 99, text: 'far too long a name', cutM: 2 };

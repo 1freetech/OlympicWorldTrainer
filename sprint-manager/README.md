@@ -36,7 +36,7 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
 - **Athlete profiles**: height, weight, hometown, date of birth, lead leg, a personality trait (Workhorse,
   Principled, Win at all costs, Media star and others), health, sponsor value, an ability radar, a season-best
   chart, injury history, medals, and a 3D model of the athlete built from their height and weight.
-- **Locker room**: change each athlete's skin, face shape and features, eyes, beard, hair style and colour, and add a
+- **Locker room**: set each athlete's height and weight (metric or imperial; looks only), and change their skin, face shape and features, eyes, beard, hair style and colour, and add a
   headband, sunglasses, arm sleeve, wristbands, tattoos, socks and spikes. Design a team kit (12 patterns, any colours,
   six cuts, a team name and an emblem), or give one athlete a kit of their own. Custom kits are worn at every meet except
   the Olympics, where everyone wears national colours.
