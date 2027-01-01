@@ -202,7 +202,7 @@ render_mesh('body', G['body'], VT, foot > 0.93)
 render_mesh('suit', G['helper-tights'], VT, None)
 
 PROX = {'shoes': 'clothes/shoes06/shoes06', 'hair_short01': 'hair/short01/short01', 'hair_short02': 'hair/short02/short02', 'hair_short04': 'hair/short04/short04',
-        'hair_afro': 'hair/afro01/afro01', 'hair_braid': 'hair/braid01/braid01', 'hair_pony': 'hair/ponytail01/ponytail01', 'brow': 'eyebrows/eyebrow001/eyebrow001', 'browW': 'eyebrows/eyebrow010/eyebrow010',
+        'hair_afro': 'hair/afro01/afro01', 'hair_pony': 'hair/ponytail01/ponytail01', 'brow': 'eyebrows/eyebrow001/eyebrow001', 'browW': 'eyebrows/eyebrow010/eyebrow010',
         'lash': 'eyelashes/eyelashes01/eyelashes01', 'eyes': 'EYES', 'teeth': 'teeth/teeth_base/teeth_base'}
 prox_scale = {}
 
@@ -298,7 +298,7 @@ y0, y1, x0, x1 = 800, 850, 450, 545
 patch = sh[y0 - 62:y1 - 62, x0:x1].copy(); sh[y0:y1, x0:x1] = patch
 Image.fromarray(sh).save(a.out + '/shoe.jpg', quality=88)
 for n, f in {'hair_short01': 'hair/short01/short01_diffuse.png', 'hair_short02': 'hair/short02/short02_diffuse.png', 'hair_short04': 'hair/short04/short04_diffuse.png', 'hair_afro': 'hair/afro01/afro_diffuse.png',
-             'hair_braid': 'hair/braid01/braid01_diffuse.png', 'hair_pony': 'hair/ponytail01/ponytail01_diffuse.png', 'brow': 'eyebrows/eyebrow001/eyebrow001.png', 'browW': 'eyebrows/eyebrow010/eyebrow010.png', 'lash': 'eyelashes/eyelashes01/eyelashes01.png'}.items():
+             'hair_pony': 'hair/ponytail01/ponytail01_diffuse.png', 'brow': 'eyebrows/eyebrow001/eyebrow001.png', 'browW': 'eyebrows/eyebrow010/eyebrow010.png', 'lash': 'eyelashes/eyelashes01/eyelashes01.png'}.items():
     im = tx(f).convert('RGBA'); im = im.resize((1024, 1024) if 'hair' in n else (256, 256), Image.LANCZOS)
     px = np.array(im).astype(float); al = px[..., 3:] / 255
     # neutral grey strands, tinted per athlete; bleed colour under the transparent edge

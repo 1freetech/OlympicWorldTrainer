@@ -31,7 +31,7 @@ export function loadAthletes(level) {
       const t = new THREE.Texture(img); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; t.userData.shared = true; TEX[name] = t;
     };
     const list = ['skin_m_dark', 'skin_m_mid', 'skin_m_light', 'skin_w_dark', 'skin_w_mid', 'skin_w_light', 'eye_brown', 'eye_brownlight', 'eye_blue', 'eye_green'].map((n) => tex(n, n + '.jpg'));
-    for (const n of ['hair_short01', 'hair_short02', 'hair_short04', 'hair_afro', 'hair_braid', 'hair_pony', 'brow', 'browW', 'lash']) list.push(tex(n, n + '.webp', true, 1024));
+    for (const n of ['hair_short01', 'hair_short02', 'hair_short04', 'hair_afro', 'hair_pony', 'brow', 'browW', 'lash']) list.push(tex(n, n + '.webp', true, 1024));
     list.push(tex('teeth', 'teeth.jpg', true, 256), tex('crowd', 'crowd.webp', true, level === 'low' ? 1024 : 2048).catch(() => {}), tex('shoe', 'shoe.jpg', true, 1024), tex('skin_n', 'skin_n.jpg', false, 1024));
     await Promise.all(list);
     H = Object.assign(man, { d, B: Object.fromEntries(man.bones.map((b, i) => [b, i])) });
@@ -206,7 +206,7 @@ function lookOf(info) {
   else if (u < af + as) { L.face = { asian: 1 }; L.skin = `skin_${s}_mid`; const k = mix(0.72, 0.92, t); tint.setRGB(k, k * 0.95, k * 0.86); L.hairC = '#0d0b0a'; L.eye = 'eye_brown'; }
   else { L.face = { caucasian: 1 }; L.skin = `skin_${s}_light`; const k = ['IND', 'SRI', 'QAT', 'KSA', 'UAE', 'BRN'].includes(info.country) ? mix(0.4, 0.6, t) : mix(0.66, 0.95, t); tint.setRGB(k, k * 0.93, k * 0.86); L.hairC = k < 0.62 ? '#120d0a' : ['#1a120c', '#2c1d12', '#4a3018', '#7a5429', '#1a120c'][Math.floor(r(3) * 5)]; L.eye = k < 0.62 ? 'eye_brown' : ['eye_brown', 'eye_brownlight', 'eye_blue', 'eye_green'][Math.floor(r(4) * 4)]; }
   const h = r(5);
-  if (sex === 'W') L.hair = L.face.african ? (h < 0.4 ? 'hair_braid' : h < 0.8 ? 'hair_pony' : 'hair_afro') : h < 0.75 ? 'hair_pony' : 'hair_braid';
+  if (sex === 'W') L.hair = L.face.african ? (h < 0.8 ? 'hair_pony' : 'hair_afro') : 'hair_pony';
   else if (L.face.african) L.hair = h < 0.62 ? null : h < 0.82 ? 'hair_afro' : 'hair_short01';
   else L.hair = h < 0.4 ? 'hair_short02' : h < 0.75 ? 'hair_short01' : 'hair_short04';
   // hair on shells: 0 buzz cut, 1 cornrows, 2 coils, 3 crew cut
