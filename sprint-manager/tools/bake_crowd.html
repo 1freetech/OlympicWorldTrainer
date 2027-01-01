@@ -1,0 +1,49 @@
+<!DOCTYPE html><html><body style="margin:0"><canvas id="gl"></canvas>
+<script src="../js/rng.js"></script><script src="../js/data.js"></script>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+// Renders 32 spectators in 4 poses (sitting, clapping, cheering left, cheering right) into one sprite atlas.
+import * as THREE from 'three';
+import { Runner, loadAthletes, hashId } from '../js/human.js';
+window.bake = async () => {
+  await loadAthletes('medium');
+  const man = await (await fetch('/crowd/crowd.json')).json(), buf = await (await fetch('/crowd/crowd.bin')).arrayBuffer();
+  const T = { i16: Int16Array, u16: Uint16Array, u8: Uint8Array, f32: Float32Array }, extra = {};
+  for (const k in man.data) if (k.startsWith('c_') || k.startsWith('hide_')) { const [o, n, t] = man.data[k]; extra[k] = new T[t](buf, o, n); }
+  const names = ['male_casualsuit01', 'male_casualsuit02', 'male_casualsuit03', 'male_casualsuit04', 'male_casualsuit05', 'male_casualsuit06', 'female_casualsuit01', 'female_casualsuit02', 'shoes05'];
+  const tex = {}; for (const n of names) { const t = await new THREE.TextureLoader().loadAsync('/crowd/' + n + '.jpg'); t.colorSpace = THREE.SRGBColorSpace; tex[n] = t; }
+  const CW = 128, CH = 256, r = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(CW * 16, CH * 8); r.setClearColor(0, 0); r.autoClear = false; r.setScissorTest(true); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true;
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8a8078, 2.0));
+  const k = new THREE.DirectionalLight(0xffffff, 1.5); k.position.set(0.9, 3, 2.2); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -0.0008; Object.assign(k.shadow.camera, { left: -1.5, right: 1.5, top: 2.4, bottom: -1 }); sc.add(k);
+  const cam = new THREE.OrthographicCamera(-0.55, 0.55, 2.2, 0, 0.1, 10); cam.position.set(0, 0.35, 5); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  const shirts = ['#e8e8e8', '#c8ccd2', '#9a2b2b', '#2c4a86', '#d6a32c', '#2f6b46', '#22262e', '#8c9bb0', '#b85a2a', '#6a3b6e', '#f2efe6', '#4c86b8'];
+  for (let i = 0; i < 32; i++) {
+    const W = i % 2 === 1, id = 500 + i * 13, u = (n) => hashId(id + n * 71), cn = W ? names[6 + (u(1) < 0.65 ? 0 : 1)] : names[Math.floor(u(1) * 6)];
+    const country = ['USA', 'JPN', 'GBR', 'IND', 'BRA', 'POL', 'KEN', 'GER'][i >> 1 & 7];
+    const outfit = (run, h) => {
+      const d = Object.assign(h.d, extra), hide = d['hide_' + cn], src = d.body_src, ix = h.body.geometry.index.array, keep = [];
+      for (let t = 0; t < ix.length; t += 3) if (!hide[src[ix[t]]] && !hide[src[ix[t + 1]]] && !hide[src[ix[t + 2]]]) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+      h.body.geometry.setIndex(keep); h.man(man);
+      for (const n of [cn, 'shoes05']) {
+        const m = new THREE.MeshStandardMaterial({ map: tex[n], roughness: 0.9, side: THREE.DoubleSide });
+        if (n === cn) { const col = new THREE.Color(shirts[Math.floor(u(4) * shirts.length)]); m.onBeforeCompile = (s) => { s.uniforms.uS = { value: col };
+          // recolour the shirt, keep denim and folds
+          s.vertexShader = 'varying float vY;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vY = position.y;');
+          s.fragmentShader = 'uniform vec3 uS; varying float vY;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float l = dot(diffuseColor.rgb, vec3(.3, .5, .2)); if (vY > 0.93) diffuseColor.rgb = uS * clamp(0.42 + l * ${cn === 'male_casualsuit06' ? '0.7' : '2.6'}, 0.3, 1.25);`); }; m.customProgramCacheKey = () => cn; }
+        h.addMesh(n, h.makeGeo('c_' + n, h.lift(h.fit('c_' + n)), d['c_' + n + '_skinI'], d['c_' + n + '_skinW'], null, 0.002), m);
+      }
+    };
+    const R = new Runner({ id, country, sex: W ? 'W' : 'M', heightCm: W ? 166 : 177, massKg: W ? 60 : 78 }, { outfit });
+    R.root.traverse((o) => { if (o.material) { o.material.alphaToCoverage = false; } });
+    sc.add(R.root);
+    [['sit', { a: 0 }], ['sit', { a: 0.6, clap: 1 }], ['stand', { a: -0.9, up: u(6) < 0.35 ? 1 : 2 }], ['stand', { a: 0.9, up: u(6) < 0.35 ? 1 : 2 }]].forEach(([p, o], j) => {
+      R.last = ''; R.pose(p, o); R.root.rotation.y = (u(8 + j) - 0.5) * 0.5;
+      const x = (i % 16) * CW, y = (7 - ((i >> 4) * 4 + j)) * CH; r.setViewport(x, y, CW, CH); r.setScissor(x, y, CW, CH); r.render(sc, cam);
+    });
+    sc.remove(R.root);
+  }
+  return document.getElementById('gl').toDataURL('image/webp', 0.88);
+};
+window.ready = 1;
+</script></body></html>
