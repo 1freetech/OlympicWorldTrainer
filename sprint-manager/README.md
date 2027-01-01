@@ -36,7 +36,7 @@ Controls: **Next week** trains for a week, **Play to next race** runs until your
 - **Athlete profiles**: height, weight, hometown, date of birth, lead leg, a personality trait (Workhorse,
   Principled, Win at all costs, Media star and others), health, sponsor value, an ability radar, a season-best
   chart, injury history, medals, and a 3D model of the athlete built from their height and weight.
-- **Locker room**: set each athlete's height and weight (metric or imperial; looks only), and change their skin, face shape and features, eyes, beard, hair style and colour, and add a
+- **Locker room**: set each athlete's height and weight (metric or imperial), and change their skin, face shape and features, eyes, beard, hair style and colour, and add a
   headband, sunglasses, arm sleeve, wristbands, tattoos, socks and spikes. Design a team kit (12 patterns, any colours,
   six cuts, a team name and an emblem), or give one athlete a kit of their own. Custom kits are worn at every meet except
   the Olympics, where everyone wears national colours.
@@ -75,6 +75,7 @@ Resolution drops by itself when a device cannot keep up, and comes back when it 
 | Hosts | Los Angeles 2028, Brisbane 2032, Beijing 2027 Worlds, Odisha 2028 and Astana 2030 World Indoors are real. Later hosts are drawn from cities that have bid or shown interest. | World Athletics, IOC |
 | Age curve | Improvement through the late teens, a peak around 25 to 27 (later for women over 200m and 400m), then a decline that speeds up after 30. | Studies of elite sprinters' peak performance age |
 | Training | Each focus develops specific abilities (acceleration, max velocity, speed endurance, 400m endurance, hurdle technique, start). Juniors respond most. Sharpness rises with speed work and races and falls in base blocks, so you peak by tapering. | Training periodisation practice |
+| Body size | Changing an athlete's height or weight changes their speed. Short and powerful suits the start, tall suits top speed, lean suits the 400m. Each event has a best size; the further away, the slower. Athletes start out matched to their own body, so an unchanged athlete gains or loses nothing. | Game model, based on typical elite builds by event |
 | Injuries | Weekly risk rises with sudden load jumps (acute to chronic load ratio above 1.3 and 1.5), fatigue, age, low durability and a recent injury. Hamstring strains are the most common; Achilles ruptures are rare and career-threatening. | Sprint injury research |
 | Races | Reaction times and false starts, legal wind up to +2.0 m/s, heats, repechage, semi-finals and finals with time qualifiers, easing off in early rounds, big-race temperament. | World Athletics rules |
 | Depth | The world field of about 1,700 computer athletes is tuned so a season has roughly 30 men under 10.00 and 30 women under 11.00 in the 100m. | Recent world lists |

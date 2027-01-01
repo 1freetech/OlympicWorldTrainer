@@ -34,6 +34,19 @@ W.resetBody(b); assert.deepStrictEqual([b.heightCm, b.massKg, b.body0], [h0, m0,
 W.setBody(a, W.fromInches(72), W.fromPounds(180)); assert.strictEqual(W.fmtHeight(a.heightCm, 'imperial') + W.fmtWeight(a.massKg, 'imperial'), '6 ft 0 in180 lb'); assert.strictEqual(W.fmtHeight(a.heightCm, 'metric') + W.fmtWeight(a.massKg, 'metric'), '183 cm82 kg');
 assert.strictEqual(W.fmtHeight(182.6, 'imperial'), '6 ft 0 in', 'never 5 ft 12 in'); assert.strictEqual(W.dress(S, a.id, a.sex, 'olympics', false, 'JAM').massKg, a.massKg, 'the new body races everywhere');
 
+// size and speed
+const A = O.Athlete, c = S.athletes[S.squad[2]], secs = (ev, cm, kg) => { W.resetBody(c); W.setBody(c, cm, kg); const d = A.bodySeconds(c, ev, S.year); W.resetBody(c); return d; };
+const before = c.events.map((e) => A.eventRating(c, e, S.year));
+for (const ev of c.events) {
+  assert.strictEqual(A.bodySeconds(c, ev, S.year), 0, 'nobody changes until resized');
+  const [cm, kg] = A.bestBody(ev), best = secs(ev, cm, kg);
+  assert(best < 0.001 && best > -0.02 * O.EVENTS[ev].t95, 'the best size helps a little: ' + ev + ' ' + best);
+  for (const [dh, dw] of [[12, 0], [-12, 0], [0, 12], [0, -9]]) assert(secs(ev, cm + dh, kg + dw) > best, 'every other size is slower: ' + ev);
+  const r = W.HEIGHT[c.sex]; for (const H of r) for (const kg2 of W.weightRange(c.sex, H)) { const d = secs(ev, H, kg2); assert(d > 0 && d < 0.12 * O.EVENTS[ev].t95, 'extreme bodies are slow, not broken: ' + ev + ' ' + d); }
+}
+assert(A.bestBody('M400')[0] > A.bestBody('M100')[0] && A.bestBody('W400')[1] < A.bestBody('M400')[1]);
+assert.deepStrictEqual(c.events.map((e) => A.eventRating(c, e, S.year)), before, 'resetting restores speed');
+
 const back = O.Game.deserialize(O.Game.serialize(S));
 assert.deepStrictEqual([back.teamKit, back.athletes[a.id].look, back.athletes[a.id].kit, back.athletes[a.id].heightCm, back.athletes[a.id].massKg], [S.teamKit, a.look, a.kit, a.heightCm, a.massKg], 'saved and loaded');
 const old = JSON.parse(O.Game.serialize(S)); delete old.teamKit; delete old.athletes[a.id].look; delete old.athletes[a.id].kit;

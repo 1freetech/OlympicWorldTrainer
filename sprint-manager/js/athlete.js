@@ -63,11 +63,33 @@
 
   function age(a, year) { return year - a.born; }
 
+  // How body size changes ability. Each ability has a best height (cm) and build (BMI) for men; women's sit lower.
+  // Short and powerful suits the start, tall suits top speed, lean suits endurance, so the best size differs by event.
+  // An athlete's talent already fits the body they came with (body0), so only changes from it count.
+  const FIT = { start: [176, 24.5], acc: [177, 25], top: [186, 24.2], send: [187, 23], endu: [186, 21.8], hurd: [188, 23.4] };
+  const FIT_W = [-13, -2.6];
+  function misfit(sex, k, cm, kg) {
+    const w = sex === 'W' ? FIT_W : [0, 0], x = (cm - FIT[k][0] - w[0]) / 10, y = (kg / ((cm / 100) * (cm / 100)) - FIT[k][1] - w[1]) / 2;
+    return x * x + y * y;
+  }
+  function bodyEffect(a, k) { return a.body0 ? misfit(a.sex, k, a.body0[0], a.body0[1]) - misfit(a.sex, k, a.heightCm, a.massKg) : 0; }
+  // The height and weight that suit an event best.
+  function bestBody(evId) {
+    const ev = OSS.EVENTS[evId], w = ev.sex === 'W' ? FIT_W : [0, 0]; let h = 0, b = 0, n = 0;
+    for (const k in ev.w) { h += ev.w[k] * FIT[k][0]; b += ev.w[k] * FIT[k][1]; n += ev.w[k]; }
+    const cm = h / n + w[0]; return [cm, (b / n + w[1]) * (cm / 100) * (cm / 100)];
+  }
+  // Seconds gained (negative) or lost in an event compared with the athlete's original size.
+  function bodySeconds(a, evId, year) {
+    if (!a.body0) return 0;
+    return timeFor(evId, eventRating(a, evId, year)) - timeFor(evId, eventRating(Object.assign({}, a, { body0: null }), evId, year));
+  }
+
   function attr(a, k, year) {
     let ac = ageCurve(age(a, year), a.peakAge) * AGE_SENS[k];
     if (ac < 0 && age(a, year) > a.peakAge && a.ageSlow) ac *= 0.85;
     if (ac < 0 && age(a, year) > a.peakAge && a.health !== undefined && a.health < 60) ac *= 1 + (60 - a.health) / 60;
-    return a.pot[k] + ac - a.def[k] + ((a.boost && a.boost[k]) || 0);
+    return a.pot[k] + ac - a.def[k] + ((a.boost && a.boost[k]) || 0) + bodyEffect(a, k);
   }
 
   // Human limits: gains above 92 come harder, so the best athletes cluster just under the world records
@@ -253,5 +275,5 @@
     return { focus: four ? 'speedEnd' : (hurd ? 'hurdles' : 'speed'), load: 3 };
   }
 
-  OSS.Athlete = { soften, rawRating, ageCurve, age, attr, eventRating, timeFor, scoreFor, create, initTrainingState, mainEvent, trainWeek, formMod, aiFormMod, afterRace, injure, injuryHazard, autoPlan, makeName, LOAD_F, trainability };
+  OSS.Athlete = { bodyEffect, bestBody, bodySeconds, soften, rawRating, ageCurve, age, attr, eventRating, timeFor, scoreFor, create, initTrainingState, mainEvent, trainWeek, formMod, aiFormMod, afterRace, injure, injuryHazard, autoPlan, makeName, LOAD_F, trainability };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -294,6 +294,8 @@ const WR = OSS.Wardrobe;
 function modelOf(a, type) { return Object.assign({ id: a.id, country: a.country, sex: a.sex, name: a.name, bib: a.name, heightCm: a.heightCm, massKg: a.massKg }, WR.dress(S, a.id, a.sex, type, false)); }
 const units = () => S.units || (/^en-(US|LR)|^my/i.test(navigator.language || '') ? 'imperial' : 'metric'); // until the player picks, follow the browser's region
 const tall = (a) => WR.fmtHeight(a.heightCm, units()), heavy = (a) => WR.fmtWeight(a.massKg, units());
+const sizeTable = (a) => `<table class="tight"><tr><th>Event</th><th>From this size</th><th>Best size</th></tr>${a.events.map((e) => { const d = A.bodySeconds(a, e, S.year), b = A.bestBody(e), t = Math.abs(d).toFixed(2);
+  return `<tr><td>${esc(OSS.EVENTS[e].name)}</td><td style="color:${t === '0.00' ? 'inherit' : d < 0 ? '#7ddc9a' : '#ff9a8a'}">${t === '0.00' ? 'No change' : t + ' s ' + (d < 0 ? 'faster' : 'slower')}</td><td>${WR.fmtHeight(b[0], units())}, ${WR.fmtWeight(b[1], units())}</td></tr>`; }).join('')}</table>`;
 const unitRow = () => `<div class="opts">${[['metric', 'Metric (cm, kg)'], ['imperial', 'Imperial (ft, lb)']].map(([v, l]) => `<button class="sm ${units() === v ? 'on' : ''}" data-units="${v}">${l}</button>`).join('')}</div>`;
 const lockerAth = () => { const l = sq(); return l.find((a) => a.id === ui.locker.id) || l[0]; };
 function lockerView() {
@@ -327,7 +329,8 @@ function lockerControls(a) {
     const inside = (r, per) => (imp ? [Math.ceil(r[0] / per), Math.floor(r[1] / per)] : r);
     const line = (k, label, val, alt, now, [lo, hi]) => `<div class="size"><div class="row"><h3>${label}</h3><span class="spacer"></span><span class="big" id="sz-${k}">${val}</span></div><div class="row step"><button data-step="${k}|-1" aria-label="${label} down">−</button><input type="range" data-size="${k}" min="${lo}" max="${hi}" step="1" value="${now}" aria-label="${label}"><button data-step="${k}|1" aria-label="${label} up">+</button></div><div class="mute2" id="sz-${k}2">${alt}</div></div>`;
     return `${h('Units')}${unitRow()}${line('h', 'Height', tall(a), WR.fmtHeight(a.heightCm, other), cv[0](a.heightCm), inside(H, 2.54))}${line('w', 'Weight', heavy(a), WR.fmtWeight(a.massKg, other), cv[1](a.massKg), inside(R, 0.45359237))}
-      <p class="mute2">Changes how ${esc(a.name.split(' ')[0])} looks, not how fast they run. The weight range follows height.</p>${a.body0 ? '<button class="sm" id="lk-body0">Back to original size</button>' : ''}`;
+      ${h('Effect on speed')}<div id="sz-fx">${sizeTable(a)}</div>
+      <p class="mute2">Compared with ${esc(a.name.split(' ')[0])}'s original size. Shorter and stronger helps the start, taller helps top speed, leaner helps the 400m.</p>${a.body0 ? '<button class="sm" id="lk-body0">Back to original size</button>' : ''}`;
   }
   if (u.part === 'head') { const f = faceOf(modelOf(a)); return `${h('Skin')}${dots('skin', W.SKIN.map((s) => [s[0], s[4], s[1]]), l.skin, 'Original')}${h('Face shape')}${pickRow('face', W.FACE, l.face, 'Original')}${h('Eyes')}${dots('eye', W.EYES.map((e) => [e[0], e[2], e[1]]), l.eye, 'Original')}${a.sex === 'M' ? h('Beard') + pickRow('beard', W.BEARD, l.beard, 'Original') : ''}${h('Features')}<div class="sliders">${W.SLIDE.map(([k, n]) => `<label>${n}<input type="range" min="-100" max="100" step="5" data-m="${k}" value="${Math.round(f[k] * 100)}"></label>`).join('')}</div>${foot}`; }
   if (u.part === 'hair') return `${h('Style')}${pickRow('hair', W.HAIR, l.hair, 'Original')}${h('Colour')}${dots('hairC', W.HAIRC.map((c) => [c, c, 'Hair colour ' + c]), l.hairC, 'Original')}<label class="clr one">Any colour<input type="color" data-c="hairC" value="${l.hairC || '#1a120c'}"></label>${foot}`;
@@ -357,7 +360,7 @@ function bindLocker() {
     box.querySelectorAll('[data-scope]').forEach((b) => b.onclick = () => { if (b.dataset.scope === 'own') a.kit = Object.assign({}, a.kit || S.teamKit, { on: true }); else if (a.kit) a.kit.on = false; save(); show(); draw(); });
     // height and weight: dragging updates the numbers and model; letting go redraws the limits
     const size = (k, v) => { const imp = units() === 'imperial'; if (k === 'h') WR.setBody(a, imp ? WR.fromInches(v) : v); else WR.setBody(a, undefined, imp ? WR.fromPounds(v) : v); save(); show(); };
-    const read = () => { const o = units() === 'imperial' ? 'metric' : 'imperial'; $('#sz-h').textContent = tall(a); $('#sz-w').textContent = heavy(a); $('#sz-h2').textContent = WR.fmtHeight(a.heightCm, o); $('#sz-w2').textContent = WR.fmtWeight(a.massKg, o); };
+    const read = () => { $('#sz-fx').innerHTML = sizeTable(a); const o = units() === 'imperial' ? 'metric' : 'imperial'; $('#sz-h').textContent = tall(a); $('#sz-w').textContent = heavy(a); $('#sz-h2').textContent = WR.fmtHeight(a.heightCm, o); $('#sz-w2').textContent = WR.fmtWeight(a.massKg, o); };
     box.querySelectorAll('[data-size]').forEach((i) => { i.oninput = () => { size(i.dataset.size, +i.value); read(); }; i.onchange = draw; });
     box.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => { const [k, d] = b.dataset.step.split('|'), i = box.querySelector(`[data-size="${k}"]`); size(k, Math.min(+i.max, Math.max(+i.min, +i.value + +d))); draw(); const n = box.querySelector(`[data-step="${k}|${d}"]`); if (n) n.focus(); });
     box.querySelectorAll('[data-units]').forEach((b) => b.onclick = () => { S.units = b.dataset.units; save(); draw(); });
