@@ -54,7 +54,7 @@
     if (l.m && typeof l.m === 'object') { const m = {}; for (const [k] of W.SLIDE) if (Number.isFinite(l.m[k])) m[k] = Math.max(-1, Math.min(1, l.m[k])); if (Object.keys(m).length) o.m = m; }
     return o;
   };
-  W.init = (S) => { if (S.units !== 'imperial' && S.units !== 'metric') S.units = null; S.teamKit = W.cleanKit(S.teamKit, W.defaultKit(S)); for (const id in S.athletes) { const a = S.athletes[id]; if (a.look) a.look = W.cleanLook(a.look); if (a.body0) { if (!Array.isArray(a.body0) || a.body0.length !== 2 || !(a.body0[0] > 120 && a.body0[0] < 240 && a.body0[1] > 30 && a.body0[1] < 200)) delete a.body0; W.setBody(a, +a.heightCm, +a.massKg); } if (a.kit) a.kit = W.cleanKit(a.kit, S.teamKit); } };
+  W.init = (S) => { if (S.units !== 'imperial' && S.units !== 'metric') S.units = null; S.teamKit = W.cleanKit(S.teamKit, W.defaultKit(S)); for (const id in S.athletes) { const a = S.athletes[id]; if (a.tune || a.char0 || a.style !== undefined) OSS.Athlete.cleanRatings(a); if (a.look) a.look = W.cleanLook(a.look); if (a.body0) { if (!Array.isArray(a.body0) || a.body0.length !== 2 || !(a.body0[0] > 120 && a.body0[0] < 240 && a.body0[1] > 30 && a.body0[1] < 200)) delete a.body0; W.setBody(a, +a.heightCm, +a.massKg); } if (a.kit) a.kit = W.cleanKit(a.kit, S.teamKit); } };
 
   // The Olympics are raced in national colours. Everywhere else an athlete wears their own kit, then the team kit, then the national one.
   W.kitFor = (S, a, type, relay) => {

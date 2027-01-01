@@ -35,11 +35,12 @@
       // reaction time: part of the race time
       let rt = null, fs = false;
       if (ev.dist <= 400) {
-        rt = 0.118 + (100 - a.pot.start) * 0.0007 + rng.normal(0, 0.011);
+        // measured reactions of elite men: 0.146 s on average, 0.136 for the faster third (Healy et al. 2022)
+        rt = 0.1355 + (100 - A().talent(a, 'start')) * 0.0007 + rng.normal(0, 0.014);
         if (ev.dist >= 400) rt += 0.02;
-        if (rt < 0.1 || rng.chance(0.0035)) { fs = true; }
+        if (rt < 0.1 || rng.chance(0.006)) { fs = true; }
         rt = Math.max(0.1, rt);
-        t += rt - (0.135 + (ev.dist >= 400 ? 0.02 : 0));
+        t += rt - (0.1525 + (ev.dist >= 400 ? 0.02 : 0));
       }
       if (wind !== null) {
         const k = ev.wind;
@@ -47,8 +48,10 @@
       }
       let status = null;
       if (fs) status = 'DQ';
-      else if (ev.hurdles && rng.chance(0.006 + (100 - a.pot.hurd) * 0.0002)) status = rng.chance(0.5) ? 'DNF' : 'DQ';
-      out.push({ id: a.id, name: a.name, country: a.country, t: Math.round(t * 100) / 100, rt: rt ? Math.round(rt * 1000) / 1000 : null, status, player: !!a.player, h: a.heightCm, m: a.massKg });
+      else if (ev.hurdles && rng.chance(0.006 + (100 - A().talent(a, 'hurd')) * 0.0002)) status = rng.chance(0.5) ? 'DNF' : 'DQ';
+      const row = { id: a.id, name: a.name, country: a.country, t: Math.round(t * 100) / 100, rt: rt ? Math.round(rt * 1000) / 1000 : null, status, player: !!a.player, h: a.heightCm, m: a.massKg };
+      if (ev.dist === 100 && !ev.hurdles && !status) row.sp = A().planOf(a, evId, row.t - row.rt, ctx.year);
+      out.push(row);
     }
     out.sort((x, y) => (x.status ? 1 : 0) - (y.status ? 1 : 0) || x.t - y.t);
     out.forEach((r, i) => { r.place = r.status ? null : i + 1; });
@@ -163,7 +166,7 @@
       if (s.length < 4) return null;
       if (kind === '100') {
         // best starter on leg 1, strongest bend runner on 3, fastest on anchor
-        const byAcc = s.slice().sort((x, y) => y.pot.acc + y.pot.start - x.pot.acc - x.pot.start);
+        const byAcc = s.slice().sort((x, y) => A().talent(y, 'acc') + A().talent(y, 'start') - A().talent(x, 'acc') - A().talent(x, 'start'));
         const first = byAcc[0];
         const rest = s.filter((a) => a !== first).sort((x, y) => A().eventRating(y, scoreEv(y), year) - A().eventRating(x, scoreEv(x), year));
         legs.push(first, rest[2], rest[1], rest[0]);

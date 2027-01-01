@@ -40,9 +40,9 @@ const before = c.events.map((e) => A.eventRating(c, e, S.year));
 for (const ev of c.events) {
   assert.strictEqual(A.bodySeconds(c, ev, S.year), 0, 'nobody changes until resized');
   const [cm, kg] = A.bestBody(ev), best = secs(ev, cm, kg);
-  assert(best < 0.001 && best > -0.02 * O.EVENTS[ev].t95, 'the best size helps a little: ' + ev + ' ' + best);
+  assert(best < 0.001 && best > -0.012 * O.EVENTS[ev].t95, 'the best size helps a little: ' + ev + ' ' + best);
   for (const [dh, dw] of [[12, 0], [-12, 0], [0, 12], [0, -9]]) assert(secs(ev, cm + dh, kg + dw) > best, 'every other size is slower: ' + ev);
-  const r = W.HEIGHT[c.sex]; for (const H of r) for (const kg2 of W.weightRange(c.sex, H)) { const d = secs(ev, H, kg2); assert(d > 0 && d < 0.12 * O.EVENTS[ev].t95, 'extreme bodies are slow, not broken: ' + ev + ' ' + d); }
+  const r = W.HEIGHT[c.sex]; for (const H of r) for (const kg2 of W.weightRange(c.sex, H)) { const d = secs(ev, H, kg2); assert(d > 0 && d < 0.014 * O.EVENTS[ev].t95, 'size is a factor, not the end-all'); assert(d < 0.014 * O.EVENTS[ev].t95, 'extreme bodies are slow, not broken: ' + ev + ' ' + d); }
 }
 assert(A.bestBody('M400')[0] > A.bestBody('M100')[0] && A.bestBody('W400')[1] < A.bestBody('M400')[1]);
 assert.deepStrictEqual(c.events.map((e) => A.eventRating(c, e, S.year)), before, 'resetting restores speed');

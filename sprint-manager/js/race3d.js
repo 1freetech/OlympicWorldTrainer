@@ -97,7 +97,7 @@ export class RacePlayer {
         });
         o.runners[0].addBaton(); o.finish = r.status ? null : t0;
       } else {
-        const rn = make({ id: r.id, country: r.country, sex: E.sex, name: r.name, bib: r.name, heightCm: r.h, massKg: r.m }), rt = r.rt || 0.15, p = profileFor(dist, E.hurdles); o.runners.push(rn);
+        const rn = make({ id: r.id, country: r.country, sex: E.sex, name: r.name, bib: r.name, heightCm: r.h, massKg: r.m }), rt = r.rt || 0.15, c = dist === 100 && !E.hurdles && !r.status ? OSS.Sprint.curve(r.sp || OSS.Sprint.typical(E.sex, r.t, rt, r.h)) : null, p = c || profileFor(dist, E.hurdles); o.runners.push(rn);
         o.p = p; o.v = solveV(p, dist, r.status ? (tMax + 0.5) - rt : r.t - rt); o.rt = rt; o.dnfAt = r.status === 'DNF' ? dist * (0.35 + hashId(r.id) * 0.45) : null;
         o.fs = r.status === 'DQ' && r.rt && r.rt <= 0.1; o.finish = r.status ? null : r.t;
       }

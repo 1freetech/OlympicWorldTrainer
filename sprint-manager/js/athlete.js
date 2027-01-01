@@ -72,12 +72,17 @@
     const w = sex === 'W' ? FIT_W : [0, 0], x = (cm - FIT[k][0] - w[0]) / 10, y = (kg / ((cm / 100) * (cm / 100)) - FIT[k][1] - w[1]) / 2;
     return x * x + y * y;
   }
-  function bodyEffect(a, k) { return a.body0 ? misfit(a.sex, k, a.body0[0], a.body0[1]) - misfit(a.sex, k, a.heightCm, a.massKg) : 0; }
+  // Size is one factor among many: the effect levels off at 4 rating points (about 1% of race time), however unusual the body.
+  const toll = (m) => 4 * m / (m + 8);
+  function bodyEffect(a, k) { return a.body0 ? toll(misfit(a.sex, k, a.body0[0], a.body0[1])) - toll(misfit(a.sex, k, a.heightCm, a.massKg)) : 0; }
   // The height and weight that suit an event best.
+  const BEST = {};
   function bestBody(evId) {
-    const ev = OSS.EVENTS[evId], w = ev.sex === 'W' ? FIT_W : [0, 0]; let h = 0, b = 0, n = 0;
-    for (const k in ev.w) { h += ev.w[k] * FIT[k][0]; b += ev.w[k] * FIT[k][1]; n += ev.w[k]; }
-    const cm = h / n + w[0]; return [cm, (b / n + w[1]) * (cm / 100) * (cm / 100)];
+    if (BEST[evId]) return BEST[evId];
+    const ev = OSS.EVENTS[evId], w = ev.sex === 'W' ? FIT_W : [0, 0], cost = (h, b) => { let c = 0; for (const k in ev.w) c += ev.w[k] * toll(misfit(ev.sex, k, h, b * (h / 100) * (h / 100))); return c; };
+    let h = 182 + w[0], b = 24 + w[1];
+    for (let st = 4; st > 0.02; st /= 2) for (let i = 0; i < 8; i++) for (const [x, y] of [[st, 0], [-st, 0], [0, st / 4], [0, -st / 4]]) if (cost(h + x, b + y) < cost(h, b)) { h += x; b += y; }
+    return (BEST[evId] = [h, b * (h / 100) * (h / 100)]);
   }
   // Seconds gained (negative) or lost in an event compared with the athlete's original size.
   function bodySeconds(a, evId, year) {
@@ -85,11 +90,36 @@
     return timeFor(evId, eventRating(a, evId, year)) - timeFor(evId, eventRating(Object.assign({}, a, { body0: null }), evId, year));
   }
 
+  // ---------- ratings the player sets ----------
+  // Abilities are stored as a change (tune) on top of natural talent, so training, ageing and injuries still work.
+  // Character is stored directly, with the originals kept in char0.
+  const CHAR = { consistency: [20, 98], mentality: [20, 98], durability: [15, 98], peakAge: [21, 32] };
+  const talent = (a, k) => a.pot[k] + ((a.tune && a.tune[k]) || 0);
+  function setRating(a, k, v, year) {
+    a.tune = a.tune || {}; const old = a.tune[k] || 0; a.tune[k] = 0;
+    const t = Math.round((clamp(v, 30, 99) - attr(a, k, year)) * 10) / 10; a.tune[k] = Number.isFinite(t) ? t : old;
+    if (!a.tune[k]) delete a.tune[k]; if (!Object.keys(a.tune).length) delete a.tune;
+  }
+  function setChar(a, k, v) {
+    if (!a.char0) a.char0 = { consistency: a.consistency, mentality: a.mentality, durability: a.durability, peakAge: a.peakAge, trait: a.trait };
+    if (k === 'trait') { if (OSS.TRAITS[v]) a.trait = v; } else if (CHAR[k] && Number.isFinite(v)) a[k] = clamp(v, CHAR[k][0], CHAR[k][1]);
+  }
+  function resetRatings(a) { delete a.tune; delete a.style; if (a.char0) { Object.assign(a, a.char0); delete a.char0; } }
+  function cleanRatings(a) {
+    if (a.tune) { const t = {}; for (const k of OSS.ATTRS) if (Number.isFinite(a.tune[k]) && a.tune[k]) t[k] = clamp(a.tune[k], -99, 99); if (Object.keys(t).length) a.tune = t; else delete a.tune; }
+    if (a.style !== undefined) { if (Number.isFinite(a.style) && a.style) a.style = clamp(a.style, -1, 1); else delete a.style; }
+    if (a.char0) { const c = a.char0; if (!OSS.TRAITS[c.trait] || Object.keys(CHAR).some((k) => !Number.isFinite(c[k]))) delete a.char0; else for (const k in CHAR) setChar(a, k, Number.isFinite(a[k]) ? a[k] : c[k]); }
+  }
+  // How this athlete runs a 100m of a given running time (reaction excluded).
+  function planOf(a, evId, run, year) { const ev = OSS.EVENTS[evId]; return OSS.Sprint.plan({ sex: a.sex, h: a.heightCm, style: a.style, slope: ev.t95 * ev.pct, attr: (k) => attr(a, k, year) }, run); }
+
   function attr(a, k, year) {
     let ac = ageCurve(age(a, year), a.peakAge) * AGE_SENS[k];
     if (ac < 0 && age(a, year) > a.peakAge && a.ageSlow) ac *= 0.85;
     if (ac < 0 && age(a, year) > a.peakAge && a.health !== undefined && a.health < 60) ac *= 1 + (60 - a.health) / 60;
-    return a.pot[k] + ac - a.def[k] + ((a.boost && a.boost[k]) || 0) + bodyEffect(a, k);
+    let v = a.pot[k] + ac - a.def[k] + ((a.boost && a.boost[k]) || 0);
+    if (a.tune && a.tune[k]) v = a.tune[k] > 0 ? Math.max(v, Math.min(99, v + a.tune[k])) : v + a.tune[k];
+    return v + bodyEffect(a, k);
   }
 
   // Human limits: gains above 92 come harder, so the best athletes cluster just under the world records
@@ -275,5 +305,5 @@
     return { focus: four ? 'speedEnd' : (hurd ? 'hurdles' : 'speed'), load: 3 };
   }
 
-  OSS.Athlete = { bodyEffect, bestBody, bodySeconds, soften, rawRating, ageCurve, age, attr, eventRating, timeFor, scoreFor, create, initTrainingState, mainEvent, trainWeek, formMod, aiFormMod, afterRace, injure, injuryHazard, autoPlan, makeName, LOAD_F, trainability };
+  OSS.Athlete = { CHAR, talent, setRating, setChar, resetRatings, cleanRatings, planOf, bodyEffect, bestBody, bodySeconds, soften, rawRating, ageCurve, age, attr, eventRating, timeFor, scoreFor, create, initTrainingState, mainEvent, trainWeek, formMod, aiFormMod, afterRace, injure, injuryHazard, autoPlan, makeName, LOAD_F, trainability };
 })(typeof window !== 'undefined' ? window : globalThis);

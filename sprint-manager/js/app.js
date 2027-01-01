@@ -168,8 +168,8 @@ function playerRounds(st) {
   for (const ev in st.relays) for (const rd of st.relays[ev].rounds) rd.heats.forEach((h, i) => { if (h.results.some((x) => x.player)) out.push({ ev, rd: rd.name, i, h, relay: true }); });
   return out;
 }
-function resTable(h, relay) {
-  return `<div class="scroll"><table><thead><tr><th>#</th><th>${relay ? 'Team' : 'Athlete'}</th><th></th><th class="num">Time</th>${relay ? '' : '<th class="num">React</th>'}</tr></thead><tbody>${h.results.map((r) => `<tr class="${r.player ? 'me' : ''}"><td>${r.place || esc(r.status || '')}</td><td>${flag(r.country)} ${esc(relay ? cname(r.country) : r.name)}${relay ? `<div class="mute2">${r.runners.map((x) => esc(x.name)).join(', ')}</div>` : ''}</td><td>${(r.rec || []).map((x) => `<span class="tag wr">${x}</span>`).join(' ')} ${r.pb && !(r.rec || []).length ? '<span class="tag pb">PB</span>' : r.sb ? '<span class="tag">SB</span>' : ''} ${r.q ? `<span class="tag">${r.q}</span>` : ''}</td><td class="num">${r.status ? '' : fmt(r.t)}</td>${relay ? '' : `<td class="num mute2">${r.rt ? r.rt.toFixed(3) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
+function resTable(h, relay, ev) {
+  return `<div class="scroll"><table><thead><tr><th>#</th><th>${relay ? 'Team' : 'Athlete'}</th><th></th><th class="num">Time</th>${relay ? '' : '<th class="num">React</th>'}</tr></thead><tbody>${h.results.map((r) => `<tr class="${r.player ? 'me' : ''}"><td>${r.place || esc(r.status || '')}</td><td>${flag(r.country)} ${esc(relay ? cname(r.country) : r.name)}${relay ? `<div class="mute2">${r.runners.map((x) => esc(x.name)).join(', ')}</div>` : ''}</td><td>${(r.rec || []).map((x) => `<span class="tag wr">${x}</span>`).join(' ')} ${r.pb && !(r.rec || []).length ? '<span class="tag pb">PB</span>' : r.sb ? '<span class="tag">SB</span>' : ''} ${r.q ? `<span class="tag">${r.q}</span>` : ''}</td><td class="num">${r.status ? '' : fmt(r.t)}</td>${relay ? '' : `<td class="num mute2">${r.rt ? r.rt.toFixed(3) : ''}</td>`}</tr>`).join('')}</tbody></table></div>` + splitTable(h, ev);
 }
 function openRaceCentre(ids) {
   watchQueue = ids;
@@ -177,7 +177,7 @@ function openRaceCentre(ids) {
     const rs = playerRounds(st);
     if (!rs.length) return '';
     return `<div class="card" style="margin-bottom:12px"><h3>${esc(st.name)}</h3><div class="mute2">${esc(typeName(st))} · ${esc(st.city || '')} · ${OSS.weekLabel(st.year, st.wk)}</div>
-      ${rs.map((r) => `<div style="margin-top:10px"><div class="row"><b>${esc(evName(r.ev))}</b><span class="muted">${esc(r.rd)}${r.h && st[r.relay ? 'relays' : 'events'][r.ev].rounds.find((x) => x.name === r.rd).heats.length > 1 ? ' ' + (r.i + 1) : ''}${r.h.wind !== null && r.h.wind !== undefined ? ' · wind ' + (r.h.wind > 0 ? '+' : '') + r.h.wind.toFixed(1) : ''}</span><span class="spacer"></span><button class="pri sm" data-watch="${esc(st.id)}|${r.ev}|${esc(r.rd)}|${r.i}">Watch in 3D</button></div>${resTable(r.h, r.relay)}</div>`).join('')}</div>`;
+      ${rs.map((r) => `<div style="margin-top:10px"><div class="row"><b>${esc(evName(r.ev))}</b><span class="muted">${esc(r.rd)}${r.h && st[r.relay ? 'relays' : 'events'][r.ev].rounds.find((x) => x.name === r.rd).heats.length > 1 ? ' ' + (r.i + 1) : ''}${r.h.wind !== null && r.h.wind !== undefined ? ' · wind ' + (r.h.wind > 0 ? '+' : '') + r.h.wind.toFixed(1) : ''}</span><span class="spacer"></span><button class="pri sm" data-watch="${esc(st.id)}|${r.ev}|${esc(r.rd)}|${r.i}">Watch in 3D</button></div>${resTable(r.h, r.relay, r.ev)}</div>`).join('')}</div>`;
   }).join('');
   if (!blocks) { watchQueue = null; return; }
   const m = $('#modal');
@@ -297,13 +297,39 @@ const tall = (a) => WR.fmtHeight(a.heightCm, units()), heavy = (a) => WR.fmtWeig
 const sizeTable = (a) => `<table class="tight"><tr><th>Event</th><th>From this size</th><th>Best size</th></tr>${a.events.map((e) => { const d = A.bodySeconds(a, e, S.year), b = A.bestBody(e), t = Math.abs(d).toFixed(2);
   return `<tr><td>${esc(OSS.EVENTS[e].name)}</td><td style="color:${t === '0.00' ? 'inherit' : d < 0 ? '#7ddc9a' : '#ff9a8a'}">${t === '0.00' ? 'No change' : t + ' s ' + (d < 0 ? 'faster' : 'slower')}</td><td>${WR.fmtHeight(b[0], units())}, ${WR.fmtWeight(b[1], units())}</td></tr>`; }).join('')}</table>`;
 const unitRow = () => `<div class="opts">${[['metric', 'Metric (cm, kg)'], ['imperial', 'Imperial (ft, lb)']].map(([v, l]) => `<button class="sm ${units() === v ? 'on' : ''}" data-units="${v}">${l}</button>`).join('')}</div>`;
+// ---------- ratings and the 100m pattern ----------
+// Presets move ability around rather than adding it: [name, pattern, changes to abilities]
+const PATTERNS = [['Bullet start', -0.8, { start: 6, acc: 4, top: -3, send: -5 }], ['Top-end flyer', 0.2, { top: 4, start: -5, acc: -4 }], ['Strong finisher', 0.8, { send: 8, top: 1, start: -5, acc: -3 }], ['Even', 0, {}]];
+const styleName = (a) => { const s = a.style || 0; return Math.abs(s) < 0.15 ? 'Even' : (Math.abs(s) > 0.6 ? 'Very ' : '') + (s < 0 ? 'fast starter' : 'strong finisher'); };
+const runs100 = (a) => G.canRun(a, a.sex + '100');
+const sprintOf = (a) => { const ev = a.sex + '100', t = curTime(a, ev), rt = 0.1355 + (100 - A.talent(a, 'start')) * 0.0007; return Object.assign({ t, rt }, OSS.Sprint.report(A.planOf(a, ev, t - rt, S.year), rt)); };
+const fast = (v) => (units() === 'imperial' ? (v * 2.23694).toFixed(1) + ' mph' : (v * 3.6).toFixed(1) + ' km/h');
+function rateTable(a) {
+  const own = { tune: null, style: 0 }; if (a.char0) Object.assign(own, a.char0); const was = Object.assign({}, a, own), s = runs100(a) && sprintOf(a);
+  return `<table class="tight"><tr><th>Event</th><th class="num">Time today</th><th>From your ratings</th></tr>${a.events.map((e) => { const t = curTime(a, e), d = t - curTime(was, e), x = Math.abs(d).toFixed(2); return `<tr><td>${esc(OSS.EVENTS[e].name)}</td><td class="num"><b>${fmt(t)}</b></td><td style="color:${x === '0.00' ? 'inherit' : d < 0 ? '#7ddc9a' : '#ff9a8a'}">${x === '0.00' ? 'No change' : x + ' s ' + (d < 0 ? 'faster' : 'slower')}</td></tr>`; }).join('')}</table>${s ? `<p class="mute2">Over 100m: top speed ${fast(s.top)} at ${s.peak}m, ${Math.round(s.fade * 100)}% slower over the last 20m.</p>` : ''}`;
+}
+function sprintCard(a) {
+  const s = sprintOf(a), W = 420, H = 170, L = 34, X = (d) => L + d / 100 * (W - L - 10), lo = 0, hi = 13, k = units() === 'imperial' ? 2.23694 : 3.6, Y = (v) => 10 + (hi - v) / (hi - lo) * (H - 34), pts = [];
+  for (let d = 0; d <= 100; d += 2) pts.push((d ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(d ? OSS.Sprint.speed(s.curve, OSS.Sprint.timeAt(s.curve, d)) : 0).toFixed(1));
+  const grid = (k > 3 ? [10, 20, 30, 40] : [5, 10, 15, 20, 25]).map((v) => `<line x1="${L}" x2="${W - 10}" y1="${Y(v / k).toFixed(1)}" y2="${Y(v / k).toFixed(1)}" stroke="rgba(160,190,255,.12)"/><text x="${L - 6}" y="${Y(v / k).toFixed(1)}" fill="#8fa0bf" font-size="11" text-anchor="end" dominant-baseline="middle">${v}</text>`).join('');
+  const px = X(s.peak), py = Y(s.top);
+  return `<div class="card"><h3>100m race pattern</h3><p class="mute2">In a ${fmt(s.t)} today: top speed ${fast(s.top)} at ${s.peak}m, ${Math.round(s.fade * 100)}% slower over the last 20m.</p>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px" role="img" aria-label="Speed through the 100m, peaking at ${s.peak} metres">${grid}<path d="${pts.join(' ')}" fill="none" stroke="#4da3ff" stroke-width="2.5"/><line x1="${px}" x2="${px}" y1="${py}" y2="${H - 24}" stroke="#ffd34d" stroke-dasharray="3 3"/><circle cx="${px}" cy="${py}" r="4.5" fill="#ffd34d"/>${[0, 20, 40, 60, 80, 100].map((d) => `<text x="${X(d)}" y="${H - 8}" fill="#8fa0bf" font-size="11" text-anchor="${d === 100 ? 'end' : 'middle'}">${d}m</text>`).join('')}</svg>
+    <div class="splits">${s.marks.map((t, i) => `<div><span>${(i + 1) * 10}m</span><b>${t.toFixed(2)}</b><i>${(t - (i ? s.marks[i - 1] : 0)).toFixed(2)}</i></div>`).join('')}</div>
+    <p class="mute2">Times include reaction. The second line is each 10m. Modelled on measured splits from championship finals.</p></div>`;
+}
+// splits under a 100m result
+function splitTable(h, ev) {
+  if (!/^[MW]100$/.test(ev || '')) return ''; const rows = h.results.filter((r) => !r.status && r.sp); if (!rows.length) return '';
+  return `<details class="spl"><summary>Splits and top speed</summary><div class="scroll"><table class="tight"><thead><tr><th>Athlete</th><th class="num">30m</th><th class="num">60m</th><th class="num">80m</th><th class="num">100m</th><th class="num">Top speed</th><th class="num">At</th></tr></thead><tbody>${rows.map((r) => { const c = OSS.Sprint.curve(r.sp), a = r.rt + r.sp[0], b = a + r.sp[1]; return `<tr class="${r.player ? 'me' : ''}"><td>${esc(r.name)}</td><td class="num">${a.toFixed(2)}</td><td class="num">${b.toFixed(2)}</td><td class="num">${(b + r.sp[2]).toFixed(2)}</td><td class="num">${fmt(r.t)}</td><td class="num">${fast(OSS.Sprint.speed(c, c.tp))}</td><td class="num">${r.sp[4]}m</td></tr>`; }).join('')}</tbody></table></div></details>`;
+}
 const lockerAth = () => { const l = sq(); return l.find((a) => a.id === ui.locker.id) || l[0]; };
 function lockerView() {
   const a = lockerAth(); if (!a) return '<h2>Locker room</h2><p class="muted">Sign an athlete first.</p>'; ui.locker.id = a.id;
   return `<div class="row"><h2>Locker room</h2><span class="muted">Dress your athletes. At the Olympics everyone wears national colours.</span></div>
     <div class="who" id="lk-who">${sq().map((x) => `<button class="sm ${x === a ? 'on' : ''}" data-who="${x.id}">${esc(x.name)}</button>`).join('')}</div>
     <div class="locker"><div class="prof-3d"><canvas id="lk"></canvas><div class="row" style="justify-content:center;margin-top:8px"><button class="sm" id="lk-game"></button></div><div class="mute2" style="text-align:center;margin-top:6px">Drag to turn. Tap to run.</div></div>
-    <div><div class="parts">${[['kit', 'Uniform'], ['body', 'Body'], ['head', 'Face'], ['hair', 'Hair'], ['gear', 'Gear'], ['feet', 'Shoes']].map(([k, l]) => `<button data-part="${k}">${l}</button>`).join('')}</div><div id="lk-ctl"></div></div></div>`;
+    <div><div class="parts">${[['kit', 'Uniform'], ['rate', 'Ratings'], ['body', 'Body'], ['head', 'Face'], ['hair', 'Hair'], ['gear', 'Gear'], ['feet', 'Shoes']].map(([k, l]) => `<button data-part="${k}">${l}</button>`).join('')}</div><div id="lk-ctl"></div></div></div>`;
 }
 const pickRow = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, l]) => `<button class="sm ${cur === v ? 'on' : ''}" data-o="${k}" data-v="${esc(v)}" ${v === '' ? 'data-blank="1"' : ''}>${esc(l)}</button>`).join('')}</div>`;
 const dots = (k, list, cur, natural) => `<div class="opts">${natural ? `<button class="sm ${cur === undefined ? 'on' : ''}" data-o="${k}" data-v="">${natural}</button>` : ''}${list.map(([v, c, l]) => `<button class="dot ${cur === v ? 'on' : ''}" style="background:${c}" data-o="${k}" data-v="${v}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join('')}</div>`;
@@ -330,7 +356,18 @@ function lockerControls(a) {
     const line = (k, label, val, alt, now, [lo, hi]) => `<div class="size"><div class="row"><h3>${label}</h3><span class="spacer"></span><span class="big" id="sz-${k}">${val}</span></div><div class="row step"><button data-step="${k}|-1" aria-label="${label} down">−</button><input type="range" data-size="${k}" min="${lo}" max="${hi}" step="1" value="${now}" aria-label="${label}"><button data-step="${k}|1" aria-label="${label} up">+</button></div><div class="mute2" id="sz-${k}2">${alt}</div></div>`;
     return `${h('Units')}${unitRow()}${line('h', 'Height', tall(a), WR.fmtHeight(a.heightCm, other), cv[0](a.heightCm), inside(H, 2.54))}${line('w', 'Weight', heavy(a), WR.fmtWeight(a.massKg, other), cv[1](a.massKg), inside(R, 0.45359237))}
       ${h('Effect on speed')}<div id="sz-fx">${sizeTable(a)}</div>
-      <p class="mute2">Compared with ${esc(a.name.split(' ')[0])}'s original size. Shorter and stronger helps the start, taller helps top speed, leaner helps the 400m.</p>${a.body0 ? '<button class="sm" id="lk-body0">Back to original size</button>' : ''}`;
+      <p class="mute2">Compared with ${esc(a.name.split(' ')[0])}'s original size. Shorter and stronger helps the start, taller helps top speed, leaner helps the 400m. Size is only one factor: even an extreme build costs about 1%. Ability counts for far more.</p>${a.body0 ? '<button class="sm" id="lk-body0">Back to original size</button>' : ''}`;
+  }
+  if (u.part === 'rate') {
+    const n = esc(a.name.split(' ')[0]), bar = (k, label, v, lo, hi, step, show) => `<label>${label}<b id="rt-${k}">${show}</b><input type="range" data-rate="${k}" min="${lo}" max="${hi}" step="${step}" value="${v}"></label>`;
+    return `<p class="mute2">Set ${n}'s ratings as of today. Training, age and injuries still move them from here.</p>
+      ${h('Abilities')}<div class="sliders two">${OSS.ATTRS.map((k) => { const v = Math.round(A.attr(a, k, S.year)); return bar(k, OSS.ATTR_NAMES[k], v, 30, 99, 1, v); }).join('')}</div>
+      ${h('100m race pattern')}<div class="opts">${PATTERNS.map((p, i) => `<button class="sm" data-pat="${i}">${p[0]}</button>`).join('')}</div>
+      <div class="sliders two" style="margin-top:8px">${bar('style', 'Fast starter to strong finisher', Math.round((a.style || 0) * 100), -100, 100, 5, styleName(a))}</div>
+      ${h('Character')}<div class="sliders two">${bar('consistency', 'Consistency', a.consistency, 20, 98, 1, a.consistency)}${bar('mentality', 'Big-race temperament', a.mentality, 20, 98, 1, a.mentality)}${bar('durability', 'Durability', a.durability, 15, 98, 1, a.durability)}${bar('peakAge', 'Peak age', a.peakAge, 21, 32, 0.5, (+a.peakAge).toFixed(1))}</div>
+      <div class="opts" style="margin-top:10px">${Object.entries(OSS.TRAITS).map(([t, d]) => `<button class="sm ${a.trait === t ? 'on' : ''}" data-trait="${esc(t)}" title="${esc(d)}">${esc(t)}</button>`).join('')}</div><p class="mute2">${esc(OSS.TRAITS[a.trait] || '')}</p>
+      ${h('What it means today')}<div id="rt-fx">${rateTable(a)}</div>
+      ${a.tune || a.char0 || a.style ? '<div class="row" style="margin-top:12px"><button class="sm" id="lk-rate0">Back to original ratings</button></div>' : ''}`;
   }
   if (u.part === 'head') { const f = faceOf(modelOf(a)); return `${h('Skin')}${dots('skin', W.SKIN.map((s) => [s[0], s[4], s[1]]), l.skin, 'Original')}${h('Face shape')}${pickRow('face', W.FACE, l.face, 'Original')}${h('Eyes')}${dots('eye', W.EYES.map((e) => [e[0], e[2], e[1]]), l.eye, 'Original')}${a.sex === 'M' ? h('Beard') + pickRow('beard', W.BEARD, l.beard, 'Original') : ''}${h('Features')}<div class="sliders">${W.SLIDE.map(([k, n]) => `<label>${n}<input type="range" min="-100" max="100" step="5" data-m="${k}" value="${Math.round(f[k] * 100)}"></label>`).join('')}</div>${foot}`; }
   if (u.part === 'hair') return `${h('Style')}${pickRow('hair', W.HAIR, l.hair, 'Original')}${h('Colour')}${dots('hairC', W.HAIRC.map((c) => [c, c, 'Hair colour ' + c]), l.hairC, 'Original')}<label class="clr one">Any colour<input type="color" data-c="hairC" value="${l.hairC || '#1a120c'}"></label>${foot}`;
@@ -345,7 +382,7 @@ function bindLocker() {
   const u = ui.locker, box = $('#lk-ctl'); let pending = 0;
   const show = () => { clearTimeout(pending); pending = setTimeout(() => { if (pv) { pv.look = { head: 'head', hair: 'head', feet: 'feet', kit: 'kit' }[u.part] || 'body'; pv.show(modelOf(a, u.games ? 'olympics' : 'dl')).catch((e) => console.error(e)); } }, 30); };
   const draw = () => {
-    box.innerHTML = lockerControls(a); document.querySelectorAll('[data-part]').forEach((b) => b.classList.toggle('on', b.dataset.part === u.part)); $('#lk-game').textContent = u.games ? 'Showing: Olympic kit' : 'Showing: every other meet';
+    box.innerHTML = lockerControls(a); document.querySelectorAll('[data-part]').forEach((b) => b.classList.toggle('on', b.dataset.part === u.part)); document.querySelector('.locker').classList.toggle('flat', u.part === 'rate'); $('#lk-game').textContent = u.games ? 'Showing: Olympic kit' : 'Showing: every other meet';
     const kit = () => (a.kit && a.kit.on ? a.kit : S.teamKit);
     const set = (k, v, keep) => {
       if (k.startsWith('k.')) { const t = kit(); t[k.slice(2)] = v; t.on = true; u.games = false; }
@@ -364,9 +401,14 @@ function bindLocker() {
     box.querySelectorAll('[data-size]').forEach((i) => { i.oninput = () => { size(i.dataset.size, +i.value); read(); }; i.onchange = draw; });
     box.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => { const [k, d] = b.dataset.step.split('|'), i = box.querySelector(`[data-size="${k}"]`); size(k, Math.min(+i.max, Math.max(+i.min, +i.value + +d))); draw(); const n = box.querySelector(`[data-step="${k}|${d}"]`); if (n) n.focus(); });
     box.querySelectorAll('[data-units]').forEach((b) => b.onclick = () => { S.units = b.dataset.units; save(); draw(); });
+    const wrote = () => { save(); $('#rt-fx').innerHTML = rateTable(a); };
+    box.querySelectorAll('[data-rate]').forEach((i) => { const k = i.dataset.rate; i.oninput = () => { const v = +i.value; if (k === 'style') { a.style = v / 100; if (!v) delete a.style; } else if (A.CHAR[k]) A.setChar(a, k, v); else A.setRating(a, k, v, S.year); $('#rt-' + k).textContent = k === 'style' ? styleName(a) : k === 'peakAge' ? v.toFixed(1) : v; wrote(); }; i.onchange = draw; });
+    box.querySelectorAll('[data-trait]').forEach((b) => b.onclick = () => { A.setChar(a, 'trait', b.dataset.trait); save(); draw(); });
+    box.querySelectorAll('[data-pat]').forEach((b) => b.onclick = () => { const [, st, up] = PATTERNS[+b.dataset.pat]; delete a.tune; for (const k in up) A.setRating(a, k, A.attr(a, k, S.year) + up[k], S.year); if (st) a.style = st; else delete a.style; save(); draw(); });
     const tx = $('#lk-text'); if (tx) tx.oninput = () => set('k.text', tx.value, true);
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { f(); save(); show(); draw(); }; };
     on('lk-nat', () => { if (a.kit && a.kit.on) a.kit.on = false; else S.teamKit.on = false; });
+    on('lk-rate0', () => A.resetRatings(a));
     on('lk-body0', () => WR.resetBody(a));
     on('lk-orig', () => { delete a.look; });
     on('lk-rnd', () => { if (u.part === 'kit') { Object.assign(kit(), WR.randomKit(kit())); u.games = false; } else a.look = WR.cleanLook(Object.assign({}, a.look, u.part === 'hair' ? (({ hair, hairC }) => ({ hair, hairC }))(WR.randomLook(a.sex)) : (({ hair, hairC, ...r }) => r)(WR.randomLook(a.sex)))); });
@@ -438,6 +480,7 @@ function athleteView(a) {
      <div class="card"><h3>Ability</h3><p class="mute2">Inner shape: today. Outer line: ceiling at peak age${sci >= 1 ? '' : ' (estimated; hire sports science to sharpen it)'}.</p>${radar(a)}</div>
      <div class="card"><h3>${esc(evName(ev))} by season</h3>${pbChart(a, ev)}</div>
    </div>
+   ${runs100(a) ? `<div style="margin-top:12px">${sprintCard(a)}</div>` : ''}
    <div class="hero" style="margin-top:12px"><div class="card"><h3>Training</h3>${planControls(a)}<h3 style="margin-top:12px">Events</h3><div class="sel">${allEv.map((e) => `<label><input type="checkbox" data-ev="${a.id}|${e}" ${a.events.includes(e) ? 'checked' : ''}> ${esc(OSS.EVENTS[e].name)}</label>`).join('')}</div>
    <label class="sel" style="margin-top:8px"><label><input type="checkbox" data-indoor="${a.id}" ${a.indoorSeason ? 'checked' : ''}> Race the indoor season</label></label></div>
    <div class="card"><h3>Medals</h3>${a.medals.length ? a.medals.slice().reverse().map((m) => `<div style="margin:3px 0"><span class="tag ${'gsb'[m.place - 1]}">${['Gold', 'Silver', 'Bronze'][m.place - 1]}</span> ${esc(m.meet)} · ${esc(evName(m.ev))} · ${fmt(m.t)}${m.upgraded ? ' <span class="mute2">(upgraded)</span>' : ''}</div>`).join('') : '<p class="mute2">None yet.</p>'}
@@ -556,7 +599,7 @@ function resultsView() {
     const st = open;
     const evs = Object.keys(st.events).concat(Object.keys(st.relays));
     return `<div class="row"><button class="sm" id="res-back">All results</button></div><h2 style="margin-top:8px">${esc(st.name)}</h2><p class="muted">${esc(typeName(st))} · ${esc(st.city || '')} · ${OSS.weekLabel(st.year, st.wk)} ${st.year}</p>
-      ${evs.map((ev) => { const relay = !!st.relays[ev]; const R = relay ? st.relays[ev] : st.events[ev]; return `<div class="card" style="margin:10px 0"><h3>${esc(evName(ev))}</h3>${R.rounds.map((rd) => rd.heats.map((h, i) => `<div style="margin-top:8px"><div class="row"><b>${esc(rd.name)}${rd.heats.length > 1 ? ' ' + (i + 1) : ''}</b>${h.wind !== null && h.wind !== undefined ? `<span class="mute2">wind ${h.wind > 0 ? '+' : ''}${h.wind.toFixed(1)}</span>` : ''}<span class="spacer"></span><button class="sm pri" data-watch="${esc(st.id)}|${ev}|${esc(rd.name)}|${i}">Watch in 3D</button></div>${resTable(h, relay)}</div>`).join('')).join('')}</div>`; }).join('')}`;
+      ${evs.map((ev) => { const relay = !!st.relays[ev]; const R = relay ? st.relays[ev] : st.events[ev]; return `<div class="card" style="margin:10px 0"><h3>${esc(evName(ev))}</h3>${R.rounds.map((rd) => rd.heats.map((h, i) => `<div style="margin-top:8px"><div class="row"><b>${esc(rd.name)}${rd.heats.length > 1 ? ' ' + (i + 1) : ''}</b>${h.wind !== null && h.wind !== undefined ? `<span class="mute2">wind ${h.wind > 0 ? '+' : ''}${h.wind.toFixed(1)}</span>` : ''}<span class="spacer"></span><button class="sm pri" data-watch="${esc(st.id)}|${ev}|${esc(rd.name)}|${i}">Watch in 3D</button></div>${resTable(h, relay, ev)}</div>`).join('')).join('')}</div>`; }).join('')}`;
   }
   return `<h2>Results</h2><p class="mute2">Meetings where your athletes raced, plus every global championship final, from this season and last.</p>
     <div class="scroll"><table><tbody>${ids.map((id) => { const st = S.results[id]; return `<tr><td class="mute2">${OSS.weekLabel(st.year, st.wk)} ${st.year}</td><td><b>${esc(st.name)}</b><div class="mute2">${esc(typeName(st))}</div></td><td>${playerRounds(st).some((r) => r.h.results.some((x) => x.player)) ? '<span class="tag pb">Your athletes</span>' : ''}</td><td><button class="sm" data-res="${id}">Open</button></td></tr>`; }).join('') || '<tr><td class="mute2">No results yet. Results appear after your first races.</td></tr>'}</tbody></table></div>`;
